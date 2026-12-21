@@ -21,7 +21,8 @@
 html,body{height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0}
-#scene{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+#scene{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:grab;touch-action:none}
+#scene.drag{cursor:grabbing}
 #tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 
 /* ---------- 3D 위 꼬리표 ---------- */
@@ -857,7 +858,7 @@ function stepFault(f, dir) {
   if (to > FAULTS[f].max) return;
   S.sl = to; toast(`<b>${FAULTS[f].ko}</b> SL${from} → SL${to}`); apply(true);
 }
-function resetAll(layerToo) { S.fault = null; S.sl = 0; S.running = false; S.cum = []; S.simHour = 0; if (layerToo) { S.layer = "all"; setCameraTarget(); } apply(true); }
+function resetAll(layerToo) { if (layerToo) { drag.taz = 0; drag.tel = 0; } S.fault = null; S.sl = 0; S.running = false; S.cum = []; S.simHour = 0; if (layerToo) { S.layer = "all"; setCameraTarget(); } apply(true); }
 $("#reset").onclick = () => { resetAll(true); toast("정상으로 되돌림"); };
 
 // 날짜 (오늘 자동, 바꿀 수 있음)
@@ -894,7 +895,24 @@ const VIEWS = { all: { c: [0.6, 0, 0.4], d: 56 }, cw: { c: [-3.6, 1.4, -7.4], d:
 const ISO = new THREE.Vector3(1, 0.92, 1).normalize();
 const cam = { c: new THREE.Vector3(0.3, 0, 0), d: 56, tc: new THREE.Vector3(0.6, 0, 0.4), td: 56, yaw: 0, pitch: 0, ty: 0, tp: 0 };
 function setCameraTarget() { const v = VIEWS[S.layer]; cam.tc.set(...v.c); cam.td = v.d; }
-addEventListener("pointermove", (e) => { cam.ty = (e.clientX / innerWidth - 0.5) * 0.12; cam.tp = (e.clientY / innerHeight - 0.5) * 0.06; });
+// 마우스 끌기로 시점 돌리기 (좌우 = 회전, 위아래 = 높이). 두 번 누르면 원래 각도로.
+const EL0 = Math.asin(ISO.y), EL_MIN = 0.12, EL_MAX = 1.45;
+const drag = { on: false, x: 0, y: 0, az: 0, el: 0, taz: 0, tel: 0 };
+canvas.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  drag.on = true; drag.x = e.clientX; drag.y = e.clientY; canvas.classList.add("drag"); canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!drag.on) return;
+  drag.taz -= (e.clientX - drag.x) * 0.006;
+  drag.tel = Math.min(EL_MAX - EL0, Math.max(EL_MIN - EL0, drag.tel + (e.clientY - drag.y) * 0.004));
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+const endDrag = (e) => { if (!drag.on) return; drag.on = false; canvas.classList.remove("drag"); try { canvas.releasePointerCapture(e.pointerId); } catch (_) {} };
+canvas.addEventListener("pointerup", endDrag); canvas.addEventListener("pointercancel", endDrag);
+canvas.addEventListener("dblclick", () => { drag.taz = 0; drag.tel = 0; });
+// 끌지 않을 때는 마우스 위치에 따라 살짝 기울어지는 효과
+addEventListener("pointermove", (e) => { if (drag.on) return; cam.ty = (e.clientX / innerWidth - 0.5) * 0.12; cam.tp = (e.clientY / innerHeight - 0.5) * 0.06; });
 addEventListener("pointerleave", () => { cam.ty = 0; cam.tp = 0; });
 
 function resize() {
@@ -939,7 +957,9 @@ function frame(now) {
   }
   // 카메라
   cam.c.lerp(cam.tc, k); cam.d += (cam.td - cam.d) * k; cam.yaw += (cam.ty - cam.yaw) * k; cam.pitch += (cam.tp - cam.pitch) * k;
-  const dir = ISO.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), cam.yaw); dir.y += cam.pitch; dir.normalize();
+  const kd = drag.on ? 0.35 : 0.12; drag.az += (drag.taz - drag.az) * kd; drag.el += (drag.tel - drag.el) * kd;
+  const az = Math.PI / 4 + cam.yaw + drag.az, el = Math.min(EL_MAX, Math.max(EL_MIN, EL0 + cam.pitch * 0.9 + drag.el));
+  const dir = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
   camera.position.copy(cam.c).addScaledVector(dir, cam.d); camera.lookAt(cam.c);
   // 설비
   for (const id in OBJ) {
