@@ -299,7 +299,7 @@ html[data-theme=light] .drawer tr.hl td{background:#E3F6EB}
 html[data-theme=light] .formula{background:#F4F7F3}
 html[data-theme=light] .toast{background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.12)}
 html[data-theme=light] .card,html[data-theme=light] .chain{box-shadow:0 2px 12px rgba(0,0,0,.05)}
-/* ---------- 양옆 칸 (글씨는 --z 배로, 화면에 다 들어가는 만큼 최대 3배) ---------- */
+/* ---------- 양옆 칸 (글씨는 --z 배로, 화면에 다 들어가는 만큼 최대 1.5배) ---------- */
 :root{--z:1;--zh:1;--sideTop:72px}
 .side{position:fixed;top:var(--sideTop);bottom:50px;z-index:5;transition:opacity .25s var(--ease-out)}
 .sideL{left:16px}
@@ -2081,8 +2081,8 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 addEventListener("resize", resize);
-// 양옆 칸 글씨를 최대 3배까지, 위아래·좌우가 화면에 다 들어가는 만큼 키운다
-const Z_MAX = 3;
+// 양옆 칸 글씨를 최대 1.5배까지, 위아래·좌우가 화면에 다 들어가는 만큼 키운다
+const Z_MAX = 1.5;
 function fitSides() {
   const root = document.documentElement.style, hd = document.querySelector("header");
   root.setProperty("--z", 1); root.setProperty("--zh", 1);
