@@ -216,14 +216,14 @@ h1 em{white-space:nowrap;font-family:var(--serif);font-style:italic;font-weight:
 /* 오도미터 */
 .odo{display:inline-flex;align-items:flex-start;height:1.2em;line-height:1.2em;overflow:hidden;vertical-align:bottom;font-variant-numeric:tabular-nums}
 .odo .cur{margin-right:.06em}
-.odo .col{display:inline-block;width:.62em;overflow:hidden;height:1.2em;transition:width .35s,opacity .35s}
+.odo .col{display:inline-block;width:.62em;overflow:hidden;height:1.2em}
 .odo .col i{display:flex;flex-direction:column;font-style:normal;text-align:center;will-change:transform}
 .odo .col i b{display:block;height:1.2em;font-weight:inherit}
 .odo .col.off,.odo .sep.off{width:0;opacity:0}
-.odo .sep{display:inline-block;width:.34em;overflow:hidden;transition:width .35s,opacity .35s;text-align:center}
+.odo .sep{display:inline-block;width:.34em;overflow:hidden;text-align:center}
 .rng.off{display:none}
 .malt{display:none;color:var(--ink3);font-weight:500}
-.alt .mv,.alt .kv{display:none}
+.alt .mv,.alt .kwv{display:none}
 .alt .malt{display:inline}
 .money .badge.off{display:none}
 /* 스크램블 */
@@ -299,6 +299,35 @@ html[data-theme=light] .drawer tr.hl td{background:#E3F6EB}
 html[data-theme=light] .formula{background:#F4F7F3}
 html[data-theme=light] .toast{background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.12)}
 html[data-theme=light] .card,html[data-theme=light] .chain{box-shadow:0 2px 12px rgba(0,0,0,.05)}
+/* ---------- 양옆 칸 (글씨는 --z 배로, 화면에 다 들어가는 만큼 최대 3배) ---------- */
+:root{--z:1;--zh:1;--sideTop:72px}
+.side{position:fixed;top:var(--sideTop);bottom:50px;z-index:5;transition:opacity .25s var(--ease-out)}
+.sideL{left:16px}
+.sideR{right:16px}
+.side>section{zoom:var(--z)}
+.sideL .copy{position:static;width:320px;display:flex;flex-direction:column}
+.sideL .cards{position:static;width:auto;max-height:none;margin-top:10px;gap:8px}
+.sideL .card{padding:10px 12px}
+.sideL .diag{min-height:178px}
+.sideR .chain{position:static;width:290px;display:flex;flex-direction:column;height:auto;min-height:0;border-radius:12px}
+.sideR .cell{padding:8px 12px;gap:4px}
+.sideR .cell::before{inset:3px}
+.sideR .arrow{height:12px}
+.sideR .arrow svg{transform:rotate(90deg);width:11px;height:11px}
+.sideR .money{grid-template-columns:auto 1fr;gap:2px 8px}
+.sideR .money dd{font-size:13px}
+.sideR .money dd.hl{font-size:15px}
+.sideR .vtext .big{font-size:17px}
+header{zoom:var(--zh)}
+.drawer-btn{font-size:15px;padding:6px 14px}
+.foot-note{font-size:14px}
+footer{height:34px;bottom:8px}
+.toast{bottom:74px!important}
+nav.layers{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);margin:0;z-index:8;zoom:1.2;transition:opacity .25s var(--ease-out)}
+header .hright{margin-left:auto}
+/* 끌어서 돌리는 동안에는 3D 모델만 */
+body.only3d header,body.only3d nav.layers,body.only3d .side,body.only3d footer,body.only3d #tags,body.only3d #heat,body.only3d .toast,body.only3d .drawer{opacity:0!important;pointer-events:none}
+header,footer,#tags,#heat{transition:opacity .25s var(--ease-out)}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -310,7 +339,6 @@ html[data-theme=light] .card,html[data-theme=light] .chain{box-shadow:0 2px 12px
 
 <header>
   <div class="brand"><span class="mark">CHILLER</span><span class="sub">이상 진단 · 추가요금</span></div>
-  <nav class="layers" id="layers" aria-label="레이어"></nav>
   <div class="hright">
     <div class="mode"><span class="on">상호작용</span><span aria-disabled="true" title="다음 단계에서 만듭니다">리플레이 (예정)</span></div>
     <label class="date">기준 날짜 <input type="date" id="date"></label>
@@ -319,13 +347,11 @@ html[data-theme=light] .card,html[data-theme=light] .chain{box-shadow:0 2px 12px
   </div>
 </header>
 
-<section class="copy">
+<div class="side sideL"><section class="copy">
   <div class="blockt"><span id="faultTitle">고장 넣기</span><span>누르면 시작 · 다시 누르면 멈춤</span></div>
   <div class="faults" id="faults"></div>
   <div class="blockt" id="slistTitle"><span>이 레이어의 센서값</span><span>정상 대비</span></div>
   <div class="slist" id="slist"></div>
-</section>
-
 <aside class="cards">
   <div class="card" id="lampCard">
     <h3><span>경고등 · 증발기 출구 물 온도</span></h3>
@@ -348,8 +374,11 @@ html[data-theme=light] .card,html[data-theme=light] .chain{box-shadow:0 2px 12px
     <div class="note" id="dNote"></div>
   </div>
 </aside>
+</section></div>
 
-<section class="chain" id="chain">
+
+
+<div class="side sideR"><section class="chain" id="chain">
   <div class="cell" data-i="0"><h4>물 온도 <span class="h4n">정상 대비</span></h4>
     <div class="vis">
       <div class="thermo" id="thEW"><svg viewBox="0 0 40 84"><rect class="tube" x="13" y="3" width="14" height="64" rx="7"/><rect class="tfill" x="17" y="8" width="6" height="58" rx="3"/><circle class="tbulb" cx="20" cy="71" r="10"/><line class="tnorm" x1="29" y1="37" x2="36" y2="37"/><text class="tlab" x="37" y="34" text-anchor="end">정상</text></svg><b></b><span>냉수</span></div>
@@ -366,7 +395,7 @@ html[data-theme=light] .card,html[data-theme=light] .chain{box-shadow:0 2px 12px
   <div class="cell" data-i="2"><h4>추가 전력 <span class="h4n">kWh/시간</span></h4>
     <div class="vis">
       <svg class="meter" id="gKw" viewBox="0 0 100 74"><rect class="mbox" x="2" y="2" width="96" height="70" rx="9"/><path class="gbg" d="M20 44 A30 30 0 0 1 80 44" pathLength="100"/><path class="mband" d="M20 44 A30 30 0 0 1 80 44" pathLength="100"/><g class="mticks"></g><line class="gneedle" x1="50" y1="44" x2="24" y2="44"/><circle class="ghub" cx="50" cy="44" r="3"/><text class="munit" x="50" y="36" text-anchor="middle">kWh</text><rect class="mslot" x="26" y="53" width="48" height="11" rx="5.5"/><clipPath id="mclip"><rect x="26" y="53" width="48" height="11" rx="5.5"/></clipPath><g clip-path="url(#mclip)"><g class="mdisc"><rect x="8" y="55" width="5" height="7" rx="1"/><rect x="40" y="55" width="5" height="7" rx="1"/></g></g></svg>
-      <div class="vtext"><div class="big" id="cKw"><span class="kv"><span class="odo" id="oKLo"></span><span class="rng">~<span class="odo" id="oKHi"></span></span></span><span class="malt"></span></div><div class="sub" id="cKwS"></div></div>
+      <div class="vtext"><div class="big" id="cKw"><span class="kwv"><span class="odo" id="oKLo"></span><span class="rng">~<span class="odo" id="oKHi"></span></span></span><span class="malt"></span></div><div class="sub" id="cKwS"></div></div>
     </div></div>
   <div class="arrow" data-i="2"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2l5 5-5 5"/></svg></div>
   <div class="cell" data-i="3"><h4>추가 요금</h4>
@@ -380,13 +409,14 @@ html[data-theme=light] .card,html[data-theme=light] .chain{box-shadow:0 2px 12px
     <svg id="sparkSvg" viewBox="0 0 200 50" preserveAspectRatio="none"></svg>
     <div class="sub" id="sparkS">고장을 넣으면 쌓입니다 · 1초 = 운전 1시간</div>
   </div>
-</section>
+</section></div>
 
 <footer>
   <button class="drawer-btn" data-d="dAll">계산 근거 <b id="fbSeason"></b><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 6.5l3-3 3 3"/></svg></button>
   <span class="foot-note">압축기 전력량 요금만 · 기본요금·세금 제외</span>
 </footer>
 <div class="drawer" id="dAll"><div id="d24"></div><div id="dPrice" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)"></div><div id="dKw" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)"></div></div>
+<nav class="layers" id="layers" aria-label="레이어"></nav>
 <div class="toast" id="toast"><i></i><span></span></div>
 
 <script>
@@ -1081,7 +1111,7 @@ const EL0 = Math.asin(ISO.y), EL_MIN = 0.12, EL_MAX = 1.45;
 const drag = { on: false, x: 0, y: 0, az: 0, el: 0, taz: 0, tel: 0 };
 canvas.addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
-  drag.on = true; drag.x = e.clientX; drag.y = e.clientY; canvas.classList.add("drag"); canvas.setPointerCapture(e.pointerId);
+  drag.on = true; drag.x = e.clientX; drag.y = e.clientY; canvas.classList.add("drag"); document.body.classList.add("only3d"); canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener("pointermove", (e) => {
   if (!drag.on) return;
@@ -1089,7 +1119,7 @@ canvas.addEventListener("pointermove", (e) => {
   drag.tel = Math.min(EL_MAX - EL0, Math.max(EL_MIN - EL0, drag.tel + (e.clientY - drag.y) * 0.004));
   drag.x = e.clientX; drag.y = e.clientY;
 });
-const endDrag = (e) => { if (!drag.on) return; drag.on = false; canvas.classList.remove("drag"); try { canvas.releasePointerCapture(e.pointerId); } catch (_) {} };
+const endDrag = (e) => { if (!drag.on) return; drag.on = false; canvas.classList.remove("drag"); document.body.classList.remove("only3d"); try { canvas.releasePointerCapture(e.pointerId); } catch (_) {} };
 canvas.addEventListener("pointerup", endDrag); canvas.addEventListener("pointercancel", endDrag);
 canvas.addEventListener("dblclick", () => { drag.taz = 0; drag.tel = 0; });
 // 끌지 않을 때는 마우스 위치에 따라 살짝 기울어지는 효과
@@ -1101,17 +1131,27 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   // 장면 중심을 왼쪽 글과 오른쪽 카드 사이로 옮긴다
-  const left = document.querySelector(".copy").getBoundingClientRect().right, right = document.querySelector(".cards").getBoundingClientRect().left;
-  const shiftX = (left + right) / 2 - w / 2, shiftY = (60 - 180) / 2;
+  const left = document.querySelector(".sideL").getBoundingClientRect().right, right = document.querySelector(".sideR").getBoundingClientRect().left;
+  const shiftX = (left + right) / 2 - w / 2, shiftY = 0;
   camera.setViewOffset(w, h, -shiftX, -shiftY, w, h);
   camera.updateProjectionMatrix();
 }
 addEventListener("resize", resize);
-new ResizeObserver(() => {
-  const h = document.querySelector(".chain").offsetHeight;
-  document.documentElement.style.setProperty("--chainH", h + "px");
+// 양옆 칸 글씨를 최대 3배까지, 위아래·좌우가 화면에 다 들어가는 만큼 키운다
+const Z_MAX = 3;
+function fitSides() {
+  const root = document.documentElement.style, hd = document.querySelector("header");
+  root.setProperty("--z", 1); root.setProperty("--zh", 1);
+  const zh = Math.min(1.5, innerWidth / Math.max(1, hd.scrollWidth + 40));
+  root.setProperty("--zh", zh.toFixed(3)); root.setProperty("--sideTop", Math.round(60 * zh + 10) + "px");
+  const L = document.querySelector(".sideL .copy"), Rt = document.querySelector(".sideR .chain");
+  const avail = innerHeight - (60 * zh + 10) - 50;
+  const z = Math.max(1, Math.min(Z_MAX, avail / L.offsetHeight, avail / Rt.offsetHeight, (innerWidth * 0.31) / L.offsetWidth, (innerWidth * 0.31) / Rt.offsetWidth));
+  root.setProperty("--z", z.toFixed(3));
   resize();
-}).observe(document.querySelector(".chain"));
+}
+addEventListener("resize", fitSides);
+document.fonts && document.fonts.ready.then(fitSides);
 
 // 열교환기는 두 회로가 만나는 곳: 고른 회로의 짝이 되는 다른 쪽 절반은 회색 테두리로 남긴다
 const TWIN_CIRCUIT = { cond_w: "nh3", cond_r: "cw", evap_w: "nh3", evap_r: "ew" };
@@ -1209,7 +1249,7 @@ function setTheme(t) {
 $("#themeBtn").onclick = () => setTheme(THEME === "dark" ? "light" : "dark");
 let savedTheme = "dark"; try { savedTheme = localStorage.getItem("chillerTheme") || "dark"; } catch (e) {}
 
-resize(); setCameraTarget(); setTheme(savedTheme === "light" ? "light" : "dark"); requestAnimationFrame(frame);
+fitSides(); setCameraTarget(); setTheme(savedTheme === "light" ? "light" : "dark"); requestAnimationFrame(frame);
 </script>
 </body>
 </html>
