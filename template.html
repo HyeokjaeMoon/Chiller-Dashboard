@@ -217,6 +217,37 @@ footer{position:fixed;left:28px;right:28px;bottom:10px;height:30px;display:flex;
 .chain{grid-template-columns:1fr 22px 1fr 22px 1fr 22px 1.3fr!important}
 .diag .conf{font-size:12px;color:var(--ink3);margin-top:4px}
 .kv dd .m{color:var(--warn)}
+/* ---------- 라이트 모드 ---------- */
+.theme-btn{display:flex;align-items:center;gap:6px;border:1px solid var(--line2);border-radius:7px;padding:7px 11px;font-size:12.5px;color:var(--ink2);transition:background .2s,color .2s}
+.theme-btn:hover{color:var(--ink);background:var(--bg2)}
+.theme-btn svg{width:14px;height:14px}
+html[data-theme=light]{
+  --bg:#EEF1EC; --bg2:#E3E8E2; --glass:rgba(255,255,255,.82); --line:#D3DBD4; --line2:#BFC9C1;
+  --ink:#121A15; --ink2:#46534A; --ink3:#7A877E;
+  --g900:#DDF5E8; --g700:#3BBF7C; --g500:#1DB86A; --g400:#139A57; --g300:#0F8049; --g100:#0B3D23;
+  --caution:#B89200; --warn:#D97F00; --danger:#E5384A;
+}
+html[data-theme=light] body{background:var(--bg)}
+html[data-theme=light] .tag.name,html[data-theme=light] .tag.sensor{background:rgba(255,255,255,.94);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+html[data-theme=light] .tag.sensor .ln:hover,html[data-theme=light] .pm button:hover:not(:disabled),html[data-theme=light] .ghost:hover{background:#E8EDE7}
+html[data-theme=light] #tip{background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.12)}
+html[data-theme=light] .layers,html[data-theme=light] .drawer-btn{background:rgba(255,255,255,.8)}
+html[data-theme=light] .date input{background:#fff;color-scheme:light}
+html[data-theme=light] .btn-white{background:#121A15;color:#fff}
+html[data-theme=light] .btn-white:hover{background:#000}
+html[data-theme=light] .fault{background:rgba(255,255,255,.85)}
+html[data-theme=light] .fault.on{background:rgba(221,245,232,.95)}
+html[data-theme=light] .fault:not(.off):hover{background:#fff}
+html[data-theme=light] .slm b,html[data-theme=light] .fault .prog{background:#DCE3DD}
+html[data-theme=light] .slm b.f{background:var(--g500)}
+html[data-theme=light] .bulb{background:#D5DCD6}
+html[data-theme=light] .lv-normal .bulb,html[data-theme=light] .diag .st i{background:#9AA79F}
+html[data-theme=light] .drawer-btn:hover,html[data-theme=light] .drawer-btn.on{background:#fff}
+html[data-theme=light] .drawer{background:rgba(255,255,255,.97);box-shadow:0 10px 40px rgba(0,0,0,.12)}
+html[data-theme=light] .drawer tr.hl td{background:#E3F6EB}
+html[data-theme=light] .formula{background:#F4F7F3}
+html[data-theme=light] .toast{background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.12)}
+html[data-theme=light] .card,html[data-theme=light] .chain{box-shadow:0 2px 12px rgba(0,0,0,.05)}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -232,6 +263,7 @@ footer{position:fixed;left:28px;right:28px;bottom:10px;height:30px;display:flex;
   <div class="hright">
     <div class="mode"><span class="on">상호작용</span><span aria-disabled="true" title="다음 단계에서 만듭니다">리플레이 (예정)</span></div>
     <label class="date">기준 날짜 <input type="date" id="date"></label>
+    <button class="theme-btn" id="themeBtn" aria-label="화면 밝기 바꾸기"></button>
     <button class="btn-white" id="reset">초기화</button>
   </div>
 </header>
@@ -390,6 +422,7 @@ const sgn = (v, p = 2) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(p);
 const canvas = $("#scene");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+let GRID = null;
 const BG = new THREE.Color("#0E1210");
 renderer.setClearColor(BG);
 const scene = new THREE.Scene();
@@ -429,7 +462,7 @@ function thickEdges(geo, r) {
         float fade = 1.0 - smoothstep(9.0, 26.0, length(vW.xz));
         gl_FragColor = vec4(uLine, a*fade); }`,
   });
-  scene.add(new THREE.Mesh(g, m));
+  scene.add(new THREE.Mesh(g, m)); GRID = m;
 }
 
 // 유리 재질 (가장자리가 빛나는 반투명)
@@ -449,7 +482,7 @@ function glassMat(color) {
 }
 
 // 정상 대비 온도 변화 → 색. 0 = 회로 색, 오르면 노랑 → 빨강, 내리면 하늘색
-const HOT1 = new THREE.Color("#FFD84D"), HOT2 = new THREE.Color("#FF3B4E"), COLD = new THREE.Color("#BFF3FF");
+const HOT1 = new THREE.Color("#FFD84D"), HOT2 = new THREE.Color("#FF3B4E"), COLD = new THREE.Color("#BFF3FF"); // 라이트 모드에서 값이 바뀐다
 function heatColor(base, d, scale) {
   const c = new THREE.Color(base), t = d / scale;
   if (t > 0) { if (t <= 0.5) c.lerp(HOT1, t / 0.5 * 0.85); else c.copy(new THREE.Color(base).lerp(HOT1, 0.85)).lerp(HOT2, Math.min(1, (t - 0.5) / 0.5)); }
@@ -921,7 +954,7 @@ function frame(now) {
   for (const p of PIPES) {
     const show = S.layer === "all" || p.c === S.layer ? 1 : 0; p.op += (show - p.op) * kf;
     p.col.lerp(p.tCol, k); p.core.uniforms.uColor.value.copy(p.col); p.halo.color.copy(p.col);
-    p.core.uniforms.uOpacity.value = p.op; p.halo.opacity = (VIVID ? 0.22 : 0.12) * p.op;
+    p.core.uniforms.uOpacity.value = p.op; p.halo.opacity = (VIVID ? 0.22 : 0.12) * p.op * THEMES[THEME].glowK;
     p.core.uniforms.uPhase.value += dt * 1.1 * p.speed * (REDUCED ? 0.2 : 1);
   }
   for (const zn of ZONES) { const show = S.layer === "all" || zn.c === S.layer ? 1 : 0; zn.op += (show - zn.op) * kf; zn.mat.opacity = 0.42 * zn.op; }
@@ -947,7 +980,35 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-resize(); setCameraTarget(); apply(false); requestAnimationFrame(frame);
+/* ================= 다크 / 라이트 ================= */
+const THEMES = {
+  dark:  { bg: "#0E1210", grid: "#3A4A40", hot1: "#FFD84D", cold: "#BFF3FF", vivid: 1, glowBlend: THREE.AdditiveBlending, glowK: 1 },
+  light: { bg: "#EEF1EC", grid: "#C6D0C8", hot1: "#E0A800", cold: "#1593C2", vivid: 1.7, glowBlend: THREE.NormalBlending, glowK: 0.55 },
+};
+const ICON = {
+  dark: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6L13 13M3 13l1.4-1.4M11.6 4.4L13 3"/></svg>라이트',
+  light: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z"/></svg>다크',
+};
+let THEME = "dark";
+function setTheme(t) {
+  THEME = t; const T = THEMES[t];
+  document.documentElement.dataset.theme = t;
+  BG.set(T.bg); renderer.setClearColor(BG); scene.fog.color.copy(BG);
+  if (GRID) GRID.uniforms.uLine.value.set(T.grid);
+  HOT1.set(T.hot1); COLD.set(T.cold);
+  for (const id in OBJ) {
+    OBJ[id].fills.forEach((m) => { if (m.uniforms.uVivid) m.uniforms.uVivid.value = VIVID ? T.vivid : 0; });
+    OBJ[id].edges.forEach((m) => { if (m.userData.k != null && m.userData.k < 1) { m.blending = T.glowBlend; m.userData.k = 0.28 * T.glowK; m.needsUpdate = true; } });
+  }
+  for (const p of PIPES) { p.halo.blending = T.glowBlend; p.halo.needsUpdate = true; }
+  $("#themeBtn").innerHTML = ICON[t];
+  try { localStorage.setItem("chillerTheme", t); } catch (e) {}
+  apply(false);
+}
+$("#themeBtn").onclick = () => setTheme(THEME === "dark" ? "light" : "dark");
+let savedTheme = "dark"; try { savedTheme = localStorage.getItem("chillerTheme") || "dark"; } catch (e) {}
+
+resize(); setCameraTarget(); setTheme(savedTheme === "light" ? "light" : "dark"); requestAnimationFrame(frame);
 </script>
 </body>
 </html>
