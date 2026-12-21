@@ -363,6 +363,10 @@ header{position:fixed}
 body:not(.replay) #replayPanel{display:none}
 body.replay #faults,body.replay .blockt:has(#faultTitle){display:none}
 .rpcard{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.rpsc{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.rpsc button{padding:6px 2px 5px;border-radius:8px;border:1px solid var(--line2);font-size:11.5px;font-weight:700;color:var(--ink2);line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:3px}
+.rpsc button i{width:18px;height:3px;border-radius:2px}
+.rpsc button.on{color:var(--ink);border-color:var(--sc);background:color-mix(in srgb,var(--sc) 16%,transparent)}
 .rptime{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .rptime b{font-size:17px;font-weight:800;letter-spacing:-.01em}
 .badge.syn{color:var(--nh3);border-color:color-mix(in srgb,var(--nh3) 50%,transparent)}
@@ -423,6 +427,7 @@ header,footer,#tags,#heat{transition:opacity .25s var(--ease-out)}
   <div id="replayPanel" class="rp">
     <div class="blockt"><span>리플레이</span><span id="rpSrc"></span></div>
     <div class="card rpcard">
+      <div class="rpsc" id="rpSc"></div>
       <div class="rptime"><b id="rpTime"></b><span class="badge syn" id="rpSyn">합성 데이터</span></div>
       <dl class="rpcmp"><dt>정답</dt><dd id="rpTruth"></dd><dt>모델</dt><dd id="rpPred"></dd></dl>
       <div class="rpctl">
@@ -1329,18 +1334,37 @@ function frame(now) {
 
 /* ================= 리플레이 ================= */
 const RPD = /*__REPLAY__*/;
-const RP = { i: 0, playing: false, speed: 1, row: null, sens: null, last: 0, acc: 0, cum: [], hrs: [], prevKey: "" };
+const RP = { i: 0, playing: false, speed: 1, row: null, sens: null, last: 0, acc: 0, cum: [], hrs: [], prevKey: "", list: [], sc: 0 };
+let SCEN = [];
+const PAD = 12; // 고장 앞뒤로 붙이는 정상 행 수 (10분 × 12 = 2시간)
 const FAULT_COL = { NORMAL: null, CONDENSER_FLOW: "#FF7A3D", NON_CONDENSABLES: "#A98BFF", REFRIGERANT_LEAK: "#FF4D5E", EVAPORATOR_FLOW: "#4FA6FF" };
 const parseT = (t) => { const m = t.match(/(\d+)-(\d+)-(\d+)[ T](\d+):(\d+)/); return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]); };
 const WK = ["일", "월", "화", "수", "목", "금", "토"];
 function rpLabel(label, sl) { return label === "NORMAL" ? "정상" : `${D.fault_ko[label] || label} SL${sl}`; }
 // 행마다 추가 요금(모델 판정 기준)을 미리 쌓아 둔다: 행 간격(보통 10분) × 그 시각 단가
-function rpPrepare() {
-  if (!RPD) return;
-  let lo = 0, hi = 0; const h = { CONDENSER_FLOW: 0, NON_CONDENSABLES: 0, REFRIGERANT_LEAK: 0 };
+// 데이터를 고장별 시나리오로 나눈다: 정답 고장이 이어지는 구간 + 앞뒤 정상 PAD 행
+function rpScenarios() {
+  RPD.rows.forEach((r) => (r.time = parseT(r.t)));
+  const runs = [];
   RPD.rows.forEach((r, i) => {
-    r.time = parseT(r.t);
-    const next = RPD.rows[i + 1] ? parseT(RPD.rows[i + 1].t) : new Date(r.time.getTime() + 600000);
+    const lab = r.truth[0]; if (lab === "NORMAL") return;
+    const last = runs[runs.length - 1];
+    if (last && last.label === lab && last.end === i - 1) last.end = i; else runs.push({ label: lab, start: i, end: i });
+  });
+  SCEN = runs.map((u) => {
+    const a = Math.max(0, u.start - PAD), b = Math.min(RPD.rows.length - 1, u.end + PAD);
+    return { label: u.label, list: Array.from({ length: b - a + 1 }, (_, k) => a + k) };
+  });
+  const box = $("#rpSc");
+  box.innerHTML = SCEN.map((c, k) => `<button data-k="${k}" style="--sc:${FAULT_COL[c.label]}"><i style="background:${FAULT_COL[c.label]}"></i>${(FAULTS[c.label] ? FAULTS[c.label].ko : c.label).replace(" 감소", "").replace("응축기 물 ", "응축기 ")}</button>`).join("");
+  box.querySelectorAll("button").forEach((b) => (b.onclick = () => rpUse(+b.dataset.k, true)));
+}
+function rpPrepare() {
+  let lo = 0, hi = 0; const h = { CONDENSER_FLOW: 0, NON_CONDENSABLES: 0, REFRIGERANT_LEAK: 0 };
+  RP.cum = []; RP.hrs = [];
+  RP.list.forEach((ri, i) => {
+    const r = RPD.rows[ri];
+    const nx = RPD.rows[RP.list[i + 1]], next = nx ? nx.time : new Date(r.time.getTime() + 600000);
     const hours = Math.min(1, Math.max(0, (next - r.time) / 3600000));
     const [lab, sl] = r.pred;
     if (lab !== "NORMAL" && D.fault_table[lab] && D.fault_table[lab][String(sl)]) {
@@ -1352,19 +1376,25 @@ function rpPrepare() {
     RP.cum.push([lo, hi]); RP.hrs.push({ ...h });
   });
 }
+function rpUse(k, play) {
+  RP.sc = k; RP.list = SCEN[k].list; RP.prevKey = ""; rpPrepare();
+  document.querySelectorAll("#rpSc button").forEach((b) => b.classList.toggle("on", +b.dataset.k === k));
+  rpDrawStrip(); rpSeek(0, true); RP.playing = !!play; RP.last = performance.now(); RP.acc = 0; rpRender();
+  if (play) toast(`<b>${FAULTS[SCEN[k].label].ko}</b> 시나리오 · ${RP.list.length}행`);
+}
 function rpDrawStrip() {
   const cv = $("#rpStrip canvas"), w = cv.clientWidth, hgt = cv.clientHeight; if (!w) return;
   const dpr = devicePixelRatio || 1; cv.width = w * dpr; cv.height = hgt * dpr;
   const g = cv.getContext("2d"); g.scale(dpr, dpr);
-  const n = RPD.rows.length, bw = w / n, gray = getComputedStyle(document.documentElement).getPropertyValue("--line2").trim();
-  RPD.rows.forEach((r, i) => {
+  const n = RP.list.length, bw = w / n, gray = getComputedStyle(document.documentElement).getPropertyValue("--line2").trim();
+  RP.list.map((ri) => RPD.rows[ri]).forEach((r, i) => {
     const [lab, sl] = r.truth, col = FAULT_COL[lab] || gray, frac = lab === "NORMAL" ? 0.3 : 0.35 + 0.65 * (sl / (FAULTS[lab] ? FAULTS[lab].max : 4));
     g.fillStyle = col; g.fillRect(i * bw, hgt * (1 - frac), Math.ceil(bw), hgt * frac);
     if (!r.ok) { g.fillStyle = "#FF4D5E"; g.beginPath(); g.moveTo(i * bw - 3, 0); g.lineTo(i * bw + bw + 3, 0); g.lineTo(i * bw + bw / 2, 6); g.fill(); }
   });
 }
 function rpRender() {
-  const r = RP.row, n = RPD.rows.length;
+  const r = RP.row, n = RP.list.length;
   const t = r.time;
   $("#rpTime").textContent = `${t.getMonth() + 1}월 ${t.getDate()}일 (${WK[t.getDay()]}) ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
   $("#rpSyn").classList.toggle("off", !r.syn);
@@ -1376,13 +1406,13 @@ function rpRender() {
   $("#rpStrip .cur").style.left = `calc(${((RP.i + 0.5) / n) * 100}% - 1px)`;
   const [lo, hi] = RP.cum[RP.i];
   $("#rpCum").textContent = lo < 1 && hi < 1 ? "₩0" : `₩${won(Math.round(lo))} ~ ₩${won(Math.round(hi))}`;
-  const H = RP.hrs[RP.i], maxH = Math.max(1, ...Object.values(RP.hrs[n - 1]));
-  $("#rpHours").innerHTML = Object.entries(H).map(([k, v]) => `<div class="hr"><span>${FAULTS[k].ko.replace(" 감소", "")}</span><span class="bar"><i style="width:${(v / maxH) * 100}%;background:${FAULT_COL[k]}"></i></span><b>${v.toFixed(1)}h</b></div>`).join("");
+  const H = RP.hrs[RP.i], fin = RP.hrs[n - 1], maxH = Math.max(1, ...Object.values(fin));
+  $("#rpHours").innerHTML = Object.entries(H).filter(([k]) => fin[k] > 0 || k === SCEN[RP.sc].label).map(([k, v]) => `<div class="hr"><span>${FAULTS[k].ko.replace(" 감소", "")}</span><span class="bar"><i style="width:${(v / maxH) * 100}%;background:${FAULT_COL[k]}"></i></span><b>${v.toFixed(1)}h</b></div>`).join("");
 }
 function rpSeek(i, quiet) {
   if (!RPD) return;
-  i = Math.max(0, Math.min(RPD.rows.length - 1, i)); RP.i = i;
-  const r = RPD.rows[i]; RP.row = r;
+  i = Math.max(0, Math.min(RP.list.length - 1, i)); RP.i = i;
+  const r = RPD.rows[RP.list[i]]; RP.row = r;
   N = RPD.normals[r.op] || N0;
   RP.sens = Object.fromEntries(RPD.columns.map((c, k) => [c, r.s[k]]));
   S.date = new Date(r.time.getFullYear(), r.time.getMonth(), r.time.getDate()); dateInput.value = iso(S.date);
@@ -1394,7 +1424,7 @@ function rpSeek(i, quiet) {
   apply(changed && !quiet);
   rpRender();
 }
-function rpToggle() { if (RP.i >= RPD.rows.length - 1 && !RP.playing) rpSeek(0, true); RP.playing = !RP.playing; RP.last = performance.now(); RP.acc = 0; rpRender(); }
+function rpToggle() { if (RP.i >= RP.list.length - 1 && !RP.playing) rpSeek(0, true); RP.playing = !RP.playing; RP.last = performance.now(); RP.acc = 0; rpRender(); }
 function rpRestart() { RP.prevKey = ""; rpSeek(0, true); RP.playing = true; RP.last = performance.now(); RP.acc = 0; rpRender(); }
 // 0.5초에 한 행 (×2, ×4). 탭이 가려져도 멈추지 않도록 타이머로 돈다.
 setInterval(() => {
@@ -1404,7 +1434,7 @@ setInterval(() => {
   while (RP.acc >= step) { RP.acc -= step; moved++; }
   if (!moved) return;
   const to = RP.i + moved;
-  if (to >= RPD.rows.length - 1) { RP.playing = false; rpSeek(RPD.rows.length - 1); toast("리플레이 끝"); return; }
+  if (to >= RP.list.length - 1) { RP.playing = false; rpSeek(RP.list.length - 1); toast(`<b>${FAULTS[SCEN[RP.sc].label].ko}</b> 시나리오 끝`); return; }
   rpSeek(to);
 }, 50);
 function setMode(m) {
@@ -1412,7 +1442,7 @@ function setMode(m) {
   if (m === "replay" && !RPD) { toast("리플레이 데이터가 없습니다"); return; }
   document.querySelectorAll("#modeSw button").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
   S.mode = m; document.body.classList.toggle("replay", m === "replay"); dateInput.disabled = m === "replay";
-  if (m === "replay") { S.cum = []; S.simHour = 0; fitSides(); rpDrawStrip(); rpRestart(); toast(`리플레이 시작 · ${RPD.rows.length}행 · 0.5초에 한 행`); }
+  if (m === "replay") { S.cum = []; S.simHour = 0; fitSides(); rpUse(RP.sc, true); }
   else { RP.playing = false; RP.row = null; RP.sens = null; N = N0; S.date = new Date(); dateInput.value = iso(S.date); resetAll(false); fitSides(); }
 }
 document.querySelectorAll("#modeSw button").forEach((b) => (b.onclick = () => setMode(b.dataset.m)));
@@ -1420,12 +1450,12 @@ $("#rpPlay").onclick = rpToggle;
 document.querySelectorAll("#rpSpd button").forEach((b) => (b.onclick = () => { RP.speed = +b.dataset.s; document.querySelectorAll("#rpSpd button").forEach((x) => x.classList.toggle("on", x === b)); }));
 (() => {
   const st = $("#rpStrip"); let down = false;
-  const go = (e) => { const b = st.getBoundingClientRect(); rpSeek(Math.floor(((e.clientX - b.left) / b.width) * RPD.rows.length), true); };
+  const go = (e) => { const b = st.getBoundingClientRect(); rpSeek(Math.floor(((e.clientX - b.left) / b.width) * RP.list.length), true); };
   st.addEventListener("pointerdown", (e) => { down = true; st.setPointerCapture(e.pointerId); go(e); });
   st.addEventListener("pointermove", (e) => { if (down) go(e); });
   st.addEventListener("pointerup", () => (down = false));
 })();
-if (RPD) { rpPrepare(); $("#rpSrc").textContent = RPD.source; } else $("#modeSw").style.display = "none";
+if (RPD) { rpScenarios(); $("#rpSrc").textContent = RPD.source; } else $("#modeSw").style.display = "none";
 addEventListener("resize", () => { if (S.mode === "replay") rpDrawStrip(); });
 
 /* ================= 다크 / 라이트 ================= */
