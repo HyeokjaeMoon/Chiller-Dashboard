@@ -329,6 +329,14 @@ footer{height:34px;bottom:8px}
 .toast{bottom:74px!important}
 nav.layers{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);margin:0;z-index:8;zoom:1.2;transition:opacity .25s var(--ease-out)}
 header .hright{margin-left:auto}
+/* 작은 제목·라벨: 크고 진하게 */
+.cell h4,.card h3,.blockt{font-size:14px;font-weight:700;letter-spacing:0;color:var(--ink);text-transform:none}
+.blockt span:last-child{font-size:12px;font-weight:600;color:var(--ink2)}
+.h4n{opacity:1;color:var(--ink2);font-size:12px;font-weight:600}
+.thermo span{font-size:13px;color:var(--ink2);font-weight:600}
+.money dt{font-size:13px;color:var(--ink2);font-weight:600}
+.cell .sub,.diag .conf,.lamp .dv,.fault .nm small{color:var(--ink2)}
+.gmin,.mticks text,.munit{fill:var(--ink2)}
 /* 끌어서 돌리는 동안에는 3D 모델만 */
 body.only3d header,body.only3d nav.layers,body.only3d .side,body.only3d footer,body.only3d #tags,body.only3d #heat,body.only3d .toast,body.only3d .drawer{opacity:0!important;pointer-events:none}
 header,footer,#tags,#heat{transition:opacity .25s var(--ease-out)}
