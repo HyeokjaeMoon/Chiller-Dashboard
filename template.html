@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>칠러 이상 진단 · 추가요금 대시보드</title>
+<style>
+:root{
+  --chainH:140px;
+  --bg:#0E1210; --bg2:#141A16; --glass:rgba(24,31,27,.72); --line:#26302A; --line2:#34403A;
+  --ink:#E9EFEA; --ink2:#A3AFA7; --ink3:#66726A;
+  --g900:#0B2418; --g700:#14603B; --g500:#22C273; --g400:#3EDC8C; --g300:#86EDB6; --g100:#D6F8E5;
+  --cw:#FF7A3D; --ew:#4FA6FF; --nh3:#A98BFF;
+  --caution:#F2D04B; --warn:#FFB224; --danger:#FF4D5E;
+  --ease-out:cubic-bezier(0.22,1,0.36,1); --ease-io:cubic-bezier(0.65,0,0.35,1);
+  --sans:"Pretendard","Pretendard Variable","Apple SD Gothic Neo","Malgun Gothic","Segoe UI",sans-serif;
+  --serif:"Noto Serif KR","Nanum Myeongjo","Batang","AppleMyungjo",Georgia,serif;
+  --mono:"JetBrains Mono","D2Coding",Consolas,"Cascadia Mono",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+#scene{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+#tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+
+/* ---------- 3D 위 꼬리표 ---------- */
+.tag{position:absolute;left:0;top:0;white-space:nowrap;transition:opacity .45s var(--ease-out);will-change:transform}
+.tag.name{font-size:11.5px;font-weight:600;color:var(--ink);background:rgba(20,26,22,.86);border:1px solid var(--line2);border-radius:5px;padding:3px 7px 3px 6px;display:flex;align-items:center;gap:6px}
+.tag.name i{width:6px;height:6px;border-radius:50%;display:inline-block}
+.tag.zone{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--ink3);text-transform:uppercase}
+.tag.sensor{font-family:var(--mono);font-size:11px;background:rgba(14,18,16,.88);border:1px solid var(--line2);border-radius:5px;padding:3px 6px;display:flex;flex-direction:column;gap:1px;pointer-events:auto}
+.tag.sensor .ln{display:flex;gap:7px;align-items:baseline;padding:1px 2px;border-radius:3px;cursor:help}
+.tag.sensor .ln:hover{background:#1E2622}
+.tag.sensor .cd{color:var(--ink2);min-width:48px}
+.tag.sensor .v{color:var(--ink);font-weight:600}
+.tag.sensor .u{color:var(--ink3);font-size:9.5px}
+.tag.sensor .d{font-size:10px;color:var(--ink3)}
+.tag.sensor .ln.mid .d{color:var(--caution)} .tag.sensor .ln.hi .d{color:var(--warn)}
+.tag.sensor.mid{border-color:rgba(242,208,75,.65)} .tag.sensor.hi{border-color:var(--warn);box-shadow:0 0 0 1px rgba(255,178,36,.25),0 0 18px rgba(255,178,36,.18)}
+#tip{position:fixed;z-index:50;pointer-events:none;background:#1A211D;border:1px solid var(--line2);border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.5;opacity:0;transition:opacity .15s;max-width:260px}
+#tip b{font-family:var(--mono);color:var(--g300);margin-right:6px}
+#tip .s{color:var(--ink2)}
+
+.heat{position:fixed;left:calc(min(31vw,470px) + 64px);top:78px;z-index:4;font-size:11px;color:var(--ink3);pointer-events:none}
+.heat .ht{display:block;margin-bottom:5px;color:var(--ink2)}
+.heat .hrow{display:flex;align-items:center;gap:8px;width:330px}
+.heat .hc{width:50px;height:6px;border-radius:3px;background:linear-gradient(90deg,#BFF3FF,rgba(191,243,255,.15))}
+.heat .hh{flex:1;height:6px;border-radius:3px;background:linear-gradient(90deg,rgba(255,216,77,.2),#FFD84D 45%,#FF3B4E)}
+.heat .hm{font-family:var(--mono);font-size:9.5px;color:var(--ink2)}
+.heat .hl{display:flex;justify-content:space-between;width:300px;margin-top:4px;font-size:10px}
+/* ---------- 머리 ---------- */
+header{position:fixed;top:0;left:0;right:0;height:60px;display:flex;align-items:center;gap:20px;padding:0 28px;z-index:10}
+.brand{display:flex;align-items:center;gap:12px;min-width:250px}
+.brand .mark{font-family:var(--mono);font-weight:700;font-size:13px;letter-spacing:.08em;border:1.5px solid var(--ink);padding:3px 7px;border-radius:3px}
+.brand .sub{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;color:var(--ink2)}
+.layers{display:flex;gap:4px;background:rgba(20,26,22,.7);border:1px solid var(--line);border-radius:999px;padding:4px;margin:0 auto;backdrop-filter:blur(8px)}
+.chip{display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;font-size:13px;color:var(--ink2);transition:background .3s,color .3s;position:relative}
+.chip:hover{color:var(--ink)}
+.chip .c{width:8px;height:8px;border-radius:50%}
+.chip .k{font-family:var(--mono);font-size:10px;color:var(--ink3)}
+.chip.on{background:var(--g900);color:var(--g100);box-shadow:inset 0 0 0 1px var(--g700)}
+.chip .alert{position:absolute;top:3px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--danger);box-shadow:0 0 8px var(--danger);transform:scale(0);transition:transform .3s var(--ease-out)}
+.chip .alert.show{transform:scale(1)} .chip .alert.weak{background:var(--caution);box-shadow:0 0 8px var(--caution)}
+.hright{display:flex;align-items:center;gap:10px;min-width:250px;justify-content:flex-end}
+.mode{display:flex;border:1px solid var(--line);border-radius:999px;padding:3px;font-size:12px}
+.mode span{padding:5px 11px;border-radius:999px;color:var(--ink3)}
+.mode span.on{background:#1C2420;color:var(--ink)}
+.mode span[aria-disabled]{cursor:not-allowed}
+.date{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2)}
+.date input{background:#141A16;border:1px solid var(--line2);border-radius:6px;padding:5px 7px;font-family:var(--mono);font-size:12px;color-scheme:dark}
+.btn-white{background:var(--ink);color:#0E1210;font-weight:600;font-size:13px;padding:8px 14px;border-radius:7px;transition:background .2s}
+.btn-white:hover{background:#fff}
+
+/* ---------- 왼쪽 글 ---------- */
+.copy{position:fixed;left:28px;top:76px;width:min(31vw,470px);bottom:calc(var(--chainH) + 62px);display:flex;flex-direction:column;z-index:5}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--ink2);text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.eyebrow i{width:6px;height:6px;border-radius:50%;background:var(--g500)}
+.mask{overflow:hidden;padding-bottom:4px;flex:none}
+.copy>*{flex:none}
+h1{font-weight:600;font-size:clamp(28px,2.7vw,46px);line-height:1.14;letter-spacing:-.035em;margin-top:10px;word-break:keep-all}
+h1 em{white-space:nowrap;font-family:var(--serif);font-style:italic;font-weight:600;color:var(--g400);letter-spacing:-.02em}
+.body{font-size:14px;line-height:1.6;color:var(--ink2);margin-top:12px;word-break:keep-all;max-width:420px}
+.rise{animation:rise .7s var(--ease-out) both}
+@keyframes rise{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
+.blockt{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;color:var(--ink3);text-transform:uppercase;margin:16px 0 7px;display:flex;justify-content:space-between}
+.copy>.blockt:first-child{margin-top:0}
+.faults{display:flex;flex-direction:column;gap:5px}
+.fault{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;background:rgba(20,26,22,.78);border:1px solid var(--line);border-radius:10px;padding:6px 10px;transition:border-color .3s,background .3s}
+.fault.on{border-color:var(--g700);background:rgba(11,36,24,.82)}
+.fault.off{opacity:.45}
+.fault:not(.off){cursor:pointer;user-select:none}
+.fault:not(.off):hover{border-color:var(--line2);background:rgba(28,36,32,.85)}
+.fault.on:hover{border-color:var(--g500)}
+.fault .live{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--g400);margin-right:7px;vertical-align:2px;box-shadow:0 0 8px var(--g400);animation:livep 1.2s ease-in-out infinite}
+@keyframes livep{50%{opacity:.3}}
+.fault .nm{font-size:13.5px;font-weight:600;line-height:1.25}
+.fault .nm small{display:block;font-weight:400;font-size:11px;color:var(--ink3)}
+.fault .nm small .cdot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.slm{display:flex;gap:3px;align-items:center;font-family:var(--mono);font-size:10.5px;color:var(--ink2)}
+.slm b{width:9px;height:14px;border-radius:2px;background:#26302A;transition:background .3s}
+.slm b.f{background:var(--g500)} .slm span{margin-left:5px;min-width:26px}
+.pm{display:flex;gap:3px}
+.pm button{width:24px;height:24px;border-radius:6px;border:1px solid var(--line2);font-family:var(--mono);font-size:13px;color:var(--ink2)}
+.pm button:hover:not(:disabled){background:#1E2622;color:var(--ink)}
+.pm button:disabled{opacity:.35;cursor:default}
+.fault .prog{grid-column:1/-1;height:2px;background:#1E2622;border-radius:2px;overflow:hidden;display:none}
+.fault.on.run .prog{display:block}
+.fault .prog i{display:block;height:100%;background:var(--g400);width:0}
+.disabled-note{font-size:11.5px;color:var(--ink3);line-height:1.45}
+.copy>.slist{flex:1 1 auto;min-height:0;}
+.slist{overflow:auto;border-top:1px solid var(--line);scrollbar-width:thin;scrollbar-color:#2A332E transparent}
+.srow{display:grid;grid-template-columns:96px 1fr auto 56px;gap:8px;padding:5px 2px;border-bottom:1px solid rgba(38,48,42,.6);font-size:12px;align-items:baseline}
+.srow .cd{font-family:var(--mono);color:var(--ink2);font-size:11px}
+.srow .ko{color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow .v{font-family:var(--mono);font-weight:600}
+.srow .d{font-family:var(--mono);font-size:11px;color:var(--ink3);text-align:right}
+.srow.mid .d{color:var(--caution)} .srow.hi .d{color:var(--warn)}
+
+/* ---------- 오른쪽 카드 ---------- */
+.cards{position:fixed;right:28px;top:84px;width:330px;display:flex;flex-direction:column;gap:10px;z-index:5;max-height:calc(100vh - var(--chainH) - 150px)}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:14px 16px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.card h3{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.06em;color:var(--ink3);text-transform:uppercase;display:flex;justify-content:space-between;margin-bottom:10px}
+.lamp{display:flex;align-items:center;gap:14px}
+.bulb{width:42px;height:42px;border-radius:50%;flex:none;position:relative;background:#2A332E;transition:background .4s,box-shadow .4s}
+.bulb::after{content:"";position:absolute;inset:12px;border-radius:50%;background:rgba(255,255,255,.18)}
+.lamp .tv{font-family:var(--mono);font-size:24px;font-weight:600;letter-spacing:-.02em}
+.lamp .tv small{font-size:12px;color:var(--ink3);font-weight:400}
+.lamp .dv{font-size:12px;color:var(--ink2);margin-top:2px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid var(--line2)}
+.pill i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.scale{display:grid;grid-template-columns:1fr 1fr 2fr 1fr;gap:3px;margin-top:12px;position:relative}
+.scale b{height:4px;border-radius:2px;opacity:.55}
+.scale .mk{position:absolute;top:-4px;width:2px;height:12px;background:var(--ink);border-radius:1px;transition:left .6s var(--ease-out)}
+.scale-l{position:relative;height:12px;font-family:var(--mono);font-size:9.5px;color:var(--ink3);margin-top:5px}
+.scale-l span{position:absolute;transform:translateX(-50%)}
+.scale-l span:first-child{transform:none}.scale-l span:last-child{transform:translateX(-100%)}
+.lv-normal .bulb{background:#55615A;box-shadow:0 0 0 4px rgba(85,97,90,.15)}
+.lv-caution .bulb{background:var(--caution);box-shadow:0 0 22px rgba(242,208,75,.45)}
+.lv-warn .bulb{background:var(--warn);box-shadow:0 0 24px rgba(255,178,36,.5)}
+.lv-danger .bulb{background:var(--danger);box-shadow:0 0 26px rgba(255,77,94,.6);animation:blink 1s steps(2,start) infinite}
+@keyframes blink{50%{opacity:.35}}
+.diag .st{font-size:19px;font-weight:600;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
+.diag .st i{width:9px;height:9px;border-radius:50%;background:#55615A}
+.diag .st.bad i{background:var(--danger);box-shadow:0 0 10px var(--danger)}
+.rank{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.rank .r{display:grid;grid-template-columns:34px 1fr 40px;gap:8px;align-items:center;font-size:12.5px}
+.rank .r .n{font-family:var(--mono);font-size:10.5px;color:var(--ink3)}
+.rank .bar{height:4px;background:#26302A;border-radius:2px;margin-top:4px;overflow:hidden}
+.rank .bar i{display:block;height:100%;background:var(--g500);border-radius:2px;transition:width .6s var(--ease-out)}
+.rank .r:nth-child(2) .bar i{background:#55615A}
+.rank .p{font-family:var(--mono);font-size:11.5px;text-align:right;color:var(--ink2)}
+.kv{display:grid;grid-template-columns:62px 1fr;gap:6px 10px;margin-top:12px;font-size:12.5px;line-height:1.45}
+.kv dt{color:var(--ink3);font-size:11.5px}
+.kv dd .m{font-family:var(--mono);font-size:11.5px}
+.why li{list-style:none;display:flex;justify-content:space-between;gap:8px}
+.why li span:last-child{font-family:var(--mono);color:var(--warn);font-size:11.5px}
+.golayer{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ghost{border:1px solid var(--line2);border-radius:7px;padding:6px 10px;font-size:12px;color:var(--ink2);transition:background .2s,color .2s}
+.ghost:hover{background:#1E2622;color:var(--ink)}
+.note{font-size:11.5px;color:var(--ink3);margin-top:8px;line-height:1.45}
+.note.warn{color:var(--warn)}
+
+/* ---------- 결과 연쇄 ---------- */
+.chain{position:fixed;left:28px;right:28px;bottom:48px;height:auto;min-height:126px;display:grid;grid-template-columns:1fr 22px 1fr 22px 1.15fr 22px 1.55fr 1.35fr;align-items:stretch;z-index:6;background:var(--glass);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.cell{padding:12px 16px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0;position:relative;transition:background .5s}
+.cell::before{content:"";position:absolute;inset:6px;border-radius:9px;border:1px solid transparent;transition:border-color .5s,box-shadow .5s;pointer-events:none}
+.cell.flash::before{border-color:var(--g500);box-shadow:0 0 24px rgba(34,194,115,.22)}
+.cell h4{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.06em;color:var(--ink3);text-transform:uppercase}
+.cell .big{font-family:var(--mono);font-size:22px;font-weight:600;letter-spacing:-.03em;white-space:nowrap}
+.cell .big small{font-size:12px;color:var(--ink3);font-weight:400;letter-spacing:0}
+.cell .sub{font-size:11.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell .gray{color:var(--ink3)}
+.arrow{display:grid;place-items:center;color:var(--ink3);position:relative}
+.arrow svg{width:14px;height:14px;transition:color .3s}
+.arrow.lit{color:var(--g400)}
+.money{display:grid;grid-template-columns:auto 1fr;gap:1px 12px;align-items:baseline;margin-top:2px;line-height:1.35}
+.money dt{font-size:11.5px;color:var(--ink3);display:flex;align-items:center;gap:5px}
+.money dd{font-family:var(--mono);font-size:14px;font-weight:600;text-align:right;white-space:nowrap}
+.money dd.hl{font-size:18px;color:var(--g300)}
+.badge{font-family:var(--sans);font-size:9.5px;font-weight:600;color:var(--warn);border:1px solid rgba(255,178,36,.45);border-radius:4px;padding:0 4px;line-height:15px}
+.spark{min-width:0;min-height:100px;padding:12px 16px 10px;display:flex;flex-direction:column;border-left:1px solid var(--line)}
+.spark svg{flex:1;width:100%;margin-top:6px;overflow:visible}
+.spark .sub{font-size:11px;color:var(--ink3)}
+.divider{width:1px;background:var(--line)}
+
+/* ---------- 바닥 정보칸 ---------- */
+footer{position:fixed;left:28px;right:28px;bottom:10px;height:30px;display:flex;align-items:center;gap:8px;z-index:7}
+.drawer-btn{display:flex;align-items:center;gap:8px;border:1px solid var(--line2);background:rgba(20,26,22,.8);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--ink2);transition:background .2s,color .2s,border-color .2s}
+.drawer-btn b{font-family:var(--mono);font-weight:600;color:var(--ink)}
+.drawer-btn:hover,.drawer-btn.on{color:var(--ink);background:#1C2420;border-color:var(--g700)}
+.drawer-btn svg{width:10px;height:10px;transition:transform .3s var(--ease-out)}
+.drawer-btn.on svg{transform:rotate(180deg)}
+.foot-note{margin-left:auto;font-size:11px;color:var(--ink3)}
+.drawer{position:fixed;left:28px;bottom:48px;width:520px;max-height:calc(100vh - 100px);overflow:auto;z-index:20;background:rgba(20,26,22,.94);border:1px solid var(--line2);border-radius:14px;padding:18px 20px;backdrop-filter:blur(18px);opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .3s var(--ease-out),transform .3s var(--ease-out)}
+.drawer.show{opacity:1;transform:none;pointer-events:auto}
+.drawer h5{font-size:15px;font-weight:600;margin-bottom:8px}
+.drawer p{font-size:13px;line-height:1.6;color:var(--ink2);margin-bottom:8px}
+.drawer table{width:100%;border-collapse:collapse;font-size:12px;margin:8px 0}
+.drawer th,.drawer td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--mono)}
+.drawer th{font-family:var(--sans);font-weight:500;color:var(--ink3);font-size:11px}
+.drawer th:first-child,.drawer td:first-child{text-align:left;font-family:var(--sans)}
+.drawer tr.hl td{background:rgba(11,36,24,.7)}
+.drawer td.hl{color:var(--g300);font-weight:700;box-shadow:inset 0 0 0 1px var(--g700)}
+.formula{font-family:var(--mono);font-size:12px;background:#111613;border:1px solid var(--line);border-radius:8px;padding:10px 12px;line-height:1.8;color:var(--ink2);margin:8px 0}
+.formula b{color:var(--g300);font-weight:600}
+.small{font-size:11.5px;color:var(--ink3);line-height:1.5}
+
+/* ---------- 알림 ---------- */
+.toast{position:fixed;left:50%;bottom:calc(var(--chainH) + 66px);transform:translate(-50%,12px);opacity:0;z-index:30;background:#16201B;border:1px solid var(--g700);color:var(--g100);border-radius:999px;padding:8px 16px;font-size:13px;display:flex;align-items:center;gap:8px;transition:opacity .35s var(--ease-out),transform .35s var(--ease-out);pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast i{width:7px;height:7px;border-radius:50%;background:var(--g400);box-shadow:0 0 8px var(--g400)}
+.toast b{font-family:var(--mono)}
+
+/* 간단 모드: 덜 중요한 정보는 숨긴다 */
+.mode,.brand .sub,.chip .k,#slistTitle,#slist,.scale,.scale-l,.spark,.cell .sub:empty{display:none!important}
+.chain{grid-template-columns:1fr 22px 1fr 22px 1fr 22px 1.3fr!important}
+.diag .conf{font-size:12px;color:var(--ink3);margin-top:4px}
+.kv dd .m{color:var(--warn)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="tags"></div>
+<div id="tip"></div>
+<div class="heat" id="heat"><div class="hrow"><span class="hm">색</span><span class="hc"></span><span class="hm">차가워짐 · 정상 · 뜨거워짐</span><span class="hh"></span></div></div>
+
+<header>
+  <div class="brand"><span class="mark">CHILLER</span><span class="sub">이상 진단 · 추가요금</span></div>
+  <nav class="layers" id="layers" aria-label="레이어"></nav>
+  <div class="hright">
+    <div class="mode"><span class="on">상호작용</span><span aria-disabled="true" title="다음 단계에서 만듭니다">리플레이 (예정)</span></div>
+    <label class="date">기준 날짜 <input type="date" id="date"></label>
+    <button class="btn-white" id="reset">초기화</button>
+  </div>
+</header>
+
+<section class="copy">
+  <div class="blockt"><span id="faultTitle">고장 넣기</span><span>누르면 시작 · 다시 누르면 멈춤</span></div>
+  <div class="faults" id="faults"></div>
+  <div class="blockt" id="slistTitle"><span>이 레이어의 센서값</span><span>정상 대비</span></div>
+  <div class="slist" id="slist"></div>
+</section>
+
+<aside class="cards">
+  <div class="card" id="lampCard">
+    <h3><span>경고등 · 증발기 출구 물 온도</span></h3>
+    <div class="lamp">
+      <div class="bulb"></div>
+      <div style="flex:1">
+        <div class="tv" id="teoV"></div>
+        <div class="dv" id="teoD"></div>
+      </div>
+      <span class="pill" id="lampPill"><i></i><span></span></span>
+    </div>
+    <div class="scale" id="scale"><b style="background:#55615A"></b><b style="background:var(--caution)"></b><b style="background:var(--warn)"></b><b style="background:var(--danger)"></b><span class="mk" id="scaleMk"></span></div>
+    <div class="scale-l"><span style="left:0">+0</span><span style="left:20%">+1.0</span><span style="left:40%">+1.5</span><span style="left:80%">+2.5</span><span style="left:100%">°C</span></div>
+  </div>
+  <div class="card diag" id="diagCard">
+    <h3><span>모델 진단</span></h3>
+    <div class="st" id="dState"><i></i><span></span></div>
+    <div class="conf" id="dConf"></div>
+    <dl class="kv" id="dKv"></dl>
+    <div class="note" id="dNote"></div>
+  </div>
+</aside>
+
+<section class="chain" id="chain">
+  <div class="cell" data-i="0"><h4>물 온도</h4><div class="big" id="cWater"></div><div class="sub" id="cWaterS"></div></div>
+  <div class="arrow" data-i="0"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2l5 5-5 5"/></svg></div>
+  <div class="cell" data-i="1"><h4>COP</h4><div class="big" id="cCop"></div><div class="sub" id="cCopS"></div></div>
+  <div class="arrow" data-i="1"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2l5 5-5 5"/></svg></div>
+  <div class="cell" data-i="2"><h4>추가 전력</h4><div class="big" id="cKw"></div><div class="sub" id="cKwS"></div></div>
+  <div class="arrow" data-i="2"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2l5 5-5 5"/></svg></div>
+  <div class="cell" data-i="3"><h4>추가 요금</h4>
+    <dl class="money" id="cMoney"></dl>
+  </div>
+  <div class="spark"><h4 style="font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.06em;color:var(--ink3)">누적 추가 요금</h4>
+    <svg id="sparkSvg" viewBox="0 0 200 50" preserveAspectRatio="none"></svg>
+    <div class="sub" id="sparkS">고장을 넣으면 쌓입니다 · 1초 = 운전 1시간</div>
+  </div>
+</section>
+
+<footer>
+  <button class="drawer-btn" data-d="dAll">계산 근거 <b id="fbSeason"></b><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 6.5l3-3 3 3"/></svg></button>
+  <span class="foot-note">압축기 전력량 요금만 · 기본요금·세금 제외</span>
+</footer>
+<div class="drawer" id="dAll"><div id="d24"></div><div id="dPrice" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)"></div><div id="dKw" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)"></div></div>
+<div class="toast" id="toast"><i></i><span></span></div>
+
+<script>
+/*__THREE__*/
+</script>
+<script>
+"use strict";
+const D = /*__DATA__*/;
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+
+/* ================= 설정 ================= */
+const CIRCUIT = {
+  cw:  { ko: "응축기 물", en: "Condenser water", color: "#FF7A3D" },
+  ew:  { ko: "증발기 물", en: "Chilled water", color: "#4FA6FF" },
+  nh3: { ko: "암모니아 냉매", en: "Ammonia refrigerant", color: "#A98BFF" },
+};
+const LAYERS = [
+  { id: "all", ko: "전체", key: "1" },
+  { id: "cw", ko: "응축기 물", key: "2" },
+  { id: "ew", ko: "증발기 물", key: "3" },
+  { id: "nh3", ko: "암모니아 냉매", key: "4" },
+];
+const FAULTS = {
+  CONDENSER_FLOW: { ko: "응축기 물 유량 감소", circuit: "cw", max: 4, action: "응축기 펌프·밸브·스트레이너 점검", at: ["cond_w", "cwpump"] },
+  NON_CONDENSABLES: { ko: "불응축 가스", circuit: "nh3", max: 4, action: "퍼지로 불응축 가스 배출", at: ["cond_r"] },
+  REFRIGERANT_LEAK: { ko: "냉매 누설", circuit: "nh3", max: 2, action: "누설 점검 (배관·밸브·이음부)", at: ["evap_r", "comp"] },
+  EVAPORATOR_FLOW: { ko: "증발기 물 유량 감소", circuit: "ew", disabled: true },
+};
+const LAYER_FAULTS = {
+  all: ["CONDENSER_FLOW", "NON_CONDENSABLES", "REFRIGERANT_LEAK", "EVAPORATOR_FLOW"],
+  cw: ["CONDENSER_FLOW"],
+  ew: ["EVAPORATOR_FLOW"],
+  nh3: ["REFRIGERANT_LEAK", "NON_CONDENSABLES"],
+};
+const SENSOR_LAYERS = {
+  all: ["TEI", "TEO", "TCI", "TCO", "PRC", "PRE", "kW"],
+  cw: ["TCI", "TCO", "TWCD", "TCA", "Cond_Capacity"],
+  ew: ["TEI", "TEO", "TWED", "TEA", "Evap_Capacity"],
+  nh3: ["PRC", "PRE", "TR_dis", "T_suc", "Tsh_dis", "Tsh_suc", "TRE", "TRC", "TO_feed", "kW", "COP"],
+};
+// 아무 이상이 없어도 늘 보이는 센서 (나머지는 정상에서 벗어났을 때만 보인다)
+const ALWAYS = { all: ["TEO"], cw: ["TCI", "TCO"], ew: ["TEI", "TEO"], nh3: ["PRC", "PRE"] };
+const KO = Object.assign({}, D.feature_ko, { kW: "압축기 전력 (kW)", COP: "성능계수 COP (-)" });
+function koName(c) { return KO[c].replace(/\s*\([^)]*\)\s*$/, ""); }
+function unit(c) { const m = KO[c].match(/\(([^)]*)\)\s*$/); return m && m[1] !== "-" ? m[1] : ""; }
+function fmt(c, v) { return Math.abs(v) >= 40 ? v.toFixed(1) : v.toFixed(2); }
+const N = D.groups["NORMAL:0"].sensors;
+const STD = D.normal_std;
+const BAND = { L: "경부하", M: "중간부하", P: "최대부하" };
+const NORMAL_COP = Math.round(N.COP * 100) / 100; // 기획서의 정상 COP 4.52
+// 받침에 따라 조사 고르기: josa("가스", "을", "를") → "가스를"
+function josa(w, a, b) { const ch = w.charCodeAt(w.length - 1); if (ch < 0xac00 || ch > 0xd7a3) return w + b; return w + ((ch - 0xac00) % 28 ? a : b); }
+
+/* ================= 상태 ================= */
+const S = { layer: "all", fault: null, sl: 0, running: false, lastStep: 0, date: new Date(), cum: [], simHour: 0 };
+
+/* ================= 계산 ================= */
+function seasonOf(d) { const m = d.getMonth() + 1; if ([6, 7, 8].includes(m)) return "여름"; if ([11, 12, 1, 2].includes(m)) return "겨울"; return "봄가을"; }
+function bandsOf(d) {
+  const b = D.hours[seasonOf(d)].split("");
+  const w = d.getDay(); // 0=일 6=토
+  if (w === 0) return Array(24).fill("L");
+  if (w === 6) return b.map((x) => (x === "P" ? "M" : x));
+  return b;
+}
+function sensorsNow() { return S.fault ? D.groups[S.fault + ":" + S.sl].sensors : N; }
+function zscore(c, v) { return (v - N[c]) / (STD[c] || 1); }
+function devClass(c, v) { if (!S.fault) return ""; const z = Math.abs(zscore(c, v)); return z >= 3 ? "hi" : z >= 1 ? "mid" : ""; }
+function costNow() {
+  if (!S.fault) return null;
+  const [pct, lo, hiRaw] = D.fault_table[S.fault][String(S.sl)];
+  let hi = hiRaw, est = false;
+  if (hi == null) { hi = Math.round(pct * D.high_load_normal_kw) / 100; est = true; }
+  const season = seasonOf(S.date), price = D.price[season], bands = bandsOf(S.date);
+  const avg = (price["경부하"] + price["중간부하"] + price["최대부하"]) / 3;
+  const days = new Date(S.date.getFullYear(), S.date.getMonth() + 1, 0).getDate();
+  const f = (k) => { const h = k * avg; const dd = bands.reduce((s, b) => s + k * price[BAND[b]], 0); return [Math.round(h), Math.round(dd), Math.round(dd * days)]; };
+  const [hLo, dLo, mLo] = f(lo), [hHi, dHi, mHi] = f(hi);
+  return { pct, lo, hi, est, zero: pct === 0, season, avg, days, bands, price, hLo, hHi, dLo, dHi, mLo, mHi, cop: NORMAL_COP / (1 + pct / 100) };
+}
+function lampOf(d) {
+  if (d < -1) return { lv: "caution", ko: "주의", note: "정상보다 낮음 (과냉각·동결 위험)" };
+  if (d <= 1.0) return { lv: "normal", ko: "정상" };
+  if (d <= 1.5) return { lv: "caution", ko: "주의" };
+  if (d <= 2.5) return { lv: "warn", ko: "경고" };
+  return { lv: "danger", ko: "위험" };
+}
+function sevWord(f, sl) { const m = FAULTS[f].max; if (sl === 1) return "초기"; if (sl >= m) return "심각"; return "진행"; }
+function topEvidence(sens) {
+  return D.feature_columns.filter((c) => c !== "TEI" && c !== "TCI")
+    .map((c) => ({ c, d: sens[c] - N[c], z: Math.abs(zscore(c, sens[c])) }))
+    .sort((a, b) => b.z - a.z).slice(0, 3);
+}
+const won = (n) => n.toLocaleString("ko-KR");
+const man = (n) => (n / 10000).toFixed(n >= 100000 ? 1 : 2).replace(/\.?0+$/, "");
+const sgn = (v, p = 2) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(p);
+
+/* ================= 3D 장면 ================= */
+const canvas = $("#scene");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const BG = new THREE.Color("#0E1210");
+renderer.setClearColor(BG);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(BG, 70, 130);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 600);
+const U = { time: { value: 0 } };
+
+// 바닥 격자 (중심에서 멀어질수록 사라짐)
+{
+  const g = new THREE.PlaneGeometry(90, 90); g.rotateX(-Math.PI / 2);
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uLine: { value: new THREE.Color("#3A4A40") } },
+    vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: `uniform vec3 uLine; varying vec3 vW;
+      float grid(vec2 p, float s){ vec2 q=p/s; vec2 g=abs(fract(q-0.5)-0.5)/fwidth(q); return 1.0-min(min(g.x,g.y),1.0); }
+      void main(){ float a = grid(vW.xz,1.0)*0.35 + grid(vW.xz,4.0)*0.35;
+        float fade = 1.0 - smoothstep(9.0, 26.0, length(vW.xz));
+        gl_FragColor = vec4(uLine, a*fade); }`,
+  });
+  scene.add(new THREE.Mesh(g, m));
+}
+
+// 유리 재질 (가장자리가 빛나는 반투명)
+function glassMat(color) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: 1 }, uGlow: { value: 0 }, uH: { value: 2 } },
+    vertexShader: `varying vec3 vN; varying vec3 vV; varying float vY; uniform float uH;
+      void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); vY = clamp(position.y/uH+0.5,0.0,1.0); gl_Position = projectionMatrix*mv; }`,
+    fragmentShader: `uniform vec3 uColor; uniform float uOpacity; uniform float uGlow; varying vec3 vN; varying vec3 vV; varying float vY;
+      void main(){ vec3 n = normalize(vN); float fr = pow(1.0-clamp(abs(dot(n,vV)),0.0,1.0),2.6);
+        float top = smoothstep(0.55,0.95,n.y);
+        vec3 c = uColor*(0.16+0.22*vY) + uColor*top*0.3 + uColor*fr*1.0 + uColor*uGlow*0.6;
+        float a = (0.14 + 0.6*fr + 0.12*top + 0.3*uGlow)*uOpacity;
+        gl_FragColor = vec4(c, a); }`,
+  });
+}
+
+// 정상 대비 온도 변화 → 색. 0 = 회로 색, 오르면 노랑 → 빨강, 내리면 하늘색
+const HOT1 = new THREE.Color("#FFD84D"), HOT2 = new THREE.Color("#FF3B4E"), COLD = new THREE.Color("#BFF3FF");
+function heatColor(base, d, scale) {
+  const c = new THREE.Color(base), t = d / scale;
+  if (t > 0) { if (t <= 0.5) c.lerp(HOT1, t / 0.5 * 0.85); else c.copy(new THREE.Color(base).lerp(HOT1, 0.85)).lerp(HOT2, Math.min(1, (t - 0.5) / 0.5)); }
+  else c.lerp(COLD, Math.min(1, -t) * 0.9);
+  return c;
+}
+// 설비마다 어느 온도를 보고 색을 바꾸는지 (센서, 이만큼 변하면 빨강)
+const WATER = 1.5, REFRIG = 8;
+const HEAT_SRC = {
+  tower: ["TCO", WATER], cwpump: ["TCI", WATER], cond_w: ["TCO", WATER],
+  evap_w: ["TEO", WATER], load: ["TEO", WATER], chwpump: ["TEI", WATER],
+  cond_r: ["TRC", REFRIG], comp: ["TR_dis", REFRIG], valve: ["TRE", REFRIG], evap_r: ["TRE", REFRIG], oil: ["TO_feed", REFRIG],
+};
+const OBJ = {}; // id -> { group, fills[], edges[], circuit, half, op, target }
+function addComp(id, circuit, parts, pos, opts = {}) {
+  const group = new THREE.Group(); group.position.set(pos[0], 0, pos[1]);
+  const fills = [], edges = [];
+  for (const p of parts) {
+    const fm = glassMat(CIRCUIT[circuit].color); fm.uniforms.uH.value = p.h || 2;
+    const mesh = new THREE.Mesh(p.geo, fm); mesh.position.set(...(p.at || [0, 0, 0])); if (p.rot) mesh.rotation.set(...p.rot);
+    const em = new THREE.LineBasicMaterial({ color: CIRCUIT[circuit].color, transparent: true, opacity: 0.9 });
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(p.geo, 25), em); edge.position.copy(mesh.position); edge.rotation.copy(mesh.rotation);
+    group.add(mesh, edge); fills.push(fm); edges.push(em);
+  }
+  scene.add(group);
+  OBJ[id] = { group, fills, edges, circuit, half: !!opts.half, name: opts.name, op: 0, ghost: 0, glow: 0, tGlow: 0, top: opts.top || 2.5, col: new THREE.Color(CIRCUIT[circuit].color), tCol: new THREE.Color(CIRCUIT[circuit].color) };
+  return OBJ[id];
+}
+const Y = 0.35; // 배관 높이
+// 설비 배치 (x, z)
+addComp("tower", "cw", [
+  { geo: new THREE.LatheGeometry([[1.55, 0], [1.2, 1.1], [1.0, 2.1], [1.25, 3.3]].map(([r, y]) => new THREE.Vector2(r, y)), 28), h: 6.6 },
+  { geo: new THREE.CylinderGeometry(1.25, 1.25, 0.25, 28), at: [0, 3.45, 0], h: 0.25 },
+], [-9, -8], { name: "냉각탑", top: 4.1 });
+addComp("cwpump", "cw", [{ geo: new THREE.CylinderGeometry(0.55, 0.55, 0.9, 24), at: [0, 0.6, 0], h: 0.9 }, { geo: new THREE.BoxGeometry(1.3, 0.16, 1.0), at: [0, 0.08, 0], h: 0.16 }], [-6.5, -5], { name: "냉각수 펌프", top: 1.4 });
+addComp("cond_w", "cw", [{ geo: new THREE.BoxGeometry(4.4, 1.5, 1.5), at: [0, 0.95, 0], h: 1.5 }], [0, -7], { half: true, name: "응축기 (물 쪽)", top: 2.0 });
+addComp("cond_r", "nh3", [{ geo: new THREE.BoxGeometry(4.4, 1.5, 1.5), at: [0, 0.95, 0], h: 1.5 }], [0, -5.45], { half: true, name: "응축기 (냉매 쪽)", top: 2.0 });
+addComp("comp", "nh3", [{ geo: new THREE.BoxGeometry(2.6, 1.8, 2.6), at: [0, 1.0, 0], h: 1.8 }, { geo: new THREE.BoxGeometry(1.4, 0.5, 1.4), at: [0, 2.15, 0], h: 0.5 }], [4.5, 0], { name: "압축기", top: 2.7 });
+addComp("valve", "nh3", [{ geo: new THREE.OctahedronGeometry(0.62), at: [0, 0.75, 0], h: 1.24 }], [-4, 0], { name: "팽창밸브", top: 1.5 });
+addComp("oil", "nh3", [{ geo: new THREE.CylinderGeometry(0.45, 0.45, 1.0, 20), at: [0, 0.55, 0], h: 1 }], [7.4, 1.8], { name: "오일 계통", top: 1.25 });
+addComp("evap_r", "nh3", [{ geo: new THREE.BoxGeometry(4.4, 1.5, 1.5), at: [0, 0.95, 0], h: 1.5 }], [0, 5.45], { half: true, name: "증발기 (냉매 쪽)", top: 2.0 });
+addComp("evap_w", "ew", [{ geo: new THREE.BoxGeometry(4.4, 1.5, 1.5), at: [0, 0.95, 0], h: 1.5 }], [0, 7], { half: true, name: "증발기 (물 쪽)", top: 2.0 });
+addComp("chwpump", "ew", [{ geo: new THREE.CylinderGeometry(0.55, 0.55, 0.9, 24), at: [0, 0.6, 0], h: 0.9 }, { geo: new THREE.BoxGeometry(1.3, 0.16, 1.0), at: [0, 0.08, 0], h: 0.16 }], [4.4, 9.6], { name: "냉수 펌프", top: 1.4 });
+addComp("load", "ew", [
+  { geo: new THREE.BoxGeometry(3.2, 2.2, 2.4), at: [0, 1.1, 0], h: 2.2 },
+  { geo: new THREE.CylinderGeometry(0.55, 0.55, 0.12, 24), at: [-0.7, 2.27, 0], h: 0.12 },
+  { geo: new THREE.CylinderGeometry(0.55, 0.55, 0.12, 24), at: [0.7, 2.27, 0], h: 0.12 },
+], [9.6, 9.6], { name: "냉동 창고 (공기 냉각기)", top: 2.8 });
+
+// 배관: 꺾이는 점을 이어 모서리를 둥글린 관
+function roundedPath(pts, r = 0.45) {
+  const v = pts.map(([x, z]) => new THREE.Vector3(x, Y, z));
+  const path = new THREE.CurvePath();
+  let cur = v[0].clone();
+  for (let i = 1; i < v.length; i++) {
+    const p = v[i];
+    if (i < v.length - 1) {
+      const din = p.clone().sub(v[i - 1]).normalize(), dout = v[i + 1].clone().sub(p).normalize();
+      const rr = Math.min(r, p.distanceTo(v[i - 1]) / 2, p.distanceTo(v[i + 1]) / 2);
+      const a = p.clone().sub(din.clone().multiplyScalar(rr)), b = p.clone().add(dout.clone().multiplyScalar(rr));
+      if (cur.distanceTo(a) > 1e-4) path.add(new THREE.LineCurve3(cur, a));
+      path.add(new THREE.QuadraticBezierCurve3(a, p.clone(), b)); cur = b;
+    } else path.add(new THREE.LineCurve3(cur, p.clone()));
+  }
+  return path;
+}
+function flowMat(color, dashed) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: 1 }, uTime: U.time, uSpeed: { value: 1 }, uLen: { value: 1 }, uDash: { value: dashed ? 1 : 0 }, uPhase: { value: 0 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: `uniform vec3 uColor; uniform float uOpacity; uniform float uSpeed; uniform float uLen; uniform float uDash; uniform float uPhase; uniform float uTime; varying vec2 vUv;
+      void main(){ float s = vUv.x*uLen/0.9 - uPhase; float f = fract(s);
+        float dash = smoothstep(0.0,0.06,f)*(1.0-smoothstep(0.5,0.56,f));
+        float pulse = pow(1.0-f, 5.0);
+        vec3 c = mix(uColor*(0.7+0.6*pulse), uColor*1.15, uDash);
+        float a = mix(0.92, 0.12+0.88*dash, uDash)*uOpacity;
+        gl_FragColor = vec4(c, a); }`,
+  });
+}
+const PIPES = [
+  { id: "cw_sup", c: "cw", pts: [[-9, -6.5], [-9, -5], [-6.5, -5], [-6.5, -7], [-2.25, -7]], tempOf: "TCI" },
+  { id: "cw_ret", c: "cw", pts: [[2.25, -7], [3.6, -7], [3.6, -10.4], [-9, -10.4], [-9, -9.5]], tempOf: "TCO" },
+  { id: "chw_sup", c: "ew", pts: [[2.25, 7], [9.6, 7], [9.6, 8.35]], tempOf: "TEO" },
+  { id: "chw_ret", c: "ew", pts: [[7.95, 9.6], [-3.6, 9.6], [-3.6, 7], [-2.25, 7]], tempOf: "TEI" },
+  { id: "a_dis", c: "nh3", gas: true, tempOf: "TR_dis", pts: [[4.5, -1.35], [4.5, -5.45], [2.25, -5.45]] },
+  { id: "a_liq", c: "nh3", tempOf: "TRC", pts: [[-2.25, -5.45], [-4, -5.45], [-4, -0.7]] },
+  { id: "a_exp", c: "nh3", thin: true, tempOf: "TRE", pts: [[-4, 0.7], [-4, 5.45], [-2.25, 5.45]] },
+  { id: "a_suc", c: "nh3", gas: true, tempOf: "T_suc", pts: [[2.25, 5.45], [4.5, 5.45], [4.5, 1.35]] },
+  { id: "a_oil", c: "nh3", thin: true, pts: [[5.85, 0.6], [7.4, 0.6], [7.4, 1.3]] },
+];
+for (const p of PIPES) {
+  const path = roundedPath(p.pts);
+  const len = path.getLength();
+  const rad = p.gas ? 0.2 : p.thin ? 0.09 : 0.13;
+  const core = flowMat(CIRCUIT[p.c].color, p.gas); core.uniforms.uLen.value = len;
+  const coreMesh = new THREE.Mesh(new THREE.TubeGeometry(path, Math.ceil(len * 10), rad, 10, false), core);
+  const halo = new THREE.MeshBasicMaterial({ color: CIRCUIT[p.c].color, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false });
+  const haloMesh = new THREE.Mesh(new THREE.TubeGeometry(path, Math.ceil(len * 6), rad * 2.8, 8, false), halo);
+  scene.add(haloMesh, coreMesh);
+  p.core = core; p.halo = halo; p.op = 0; p.speed = 1;
+}
+
+// 구역 (점선 사각형)
+const ZONES = [
+  { c: "cw", x: [-11.4, 4.6], z: [-11.4, -4.25], label: [-11.4, -4.25] },
+  { c: "nh3", x: [-5.6, 8.8], z: [-6.35, 6.35], label: [8.8, -6.35] },
+  { c: "ew", x: [-5.1, 11.8], z: [4.25, 11.4], label: [-5.1, 11.4] },
+];
+for (const zn of ZONES) {
+  const [x0, x1] = zn.x, [z0, z1] = zn.z;
+  const g = new THREE.BufferGeometry().setFromPoints([[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]].map(([x, z]) => new THREE.Vector3(x, 0.01, z)));
+  const m = new THREE.LineDashedMaterial({ color: CIRCUIT[zn.c].color, dashSize: 0.28, gapSize: 0.22, transparent: true, opacity: 0.4 });
+  const line = new THREE.Line(g, m); line.computeLineDistances(); scene.add(line);
+  zn.mat = m; zn.op = 0;
+}
+
+// 고장 위치 표시 (바닥의 점선 고리)
+const halos = {};
+for (const id of ["cond_w", "cwpump", "cond_r", "evap_r", "comp"]) {
+  const o = OBJ[id], r = id === "cwpump" ? 1.2 : id === "comp" ? 2.3 : 2.8;
+  const pts = []; for (let i = 0; i <= 96; i++) { const a = (i / 96) * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * r, 0.03, Math.sin(a) * r * (id.endsWith("_w") || id.endsWith("_r") ? 0.55 : 1))); }
+  const g = new THREE.BufferGeometry().setFromPoints(pts);
+  const m = new THREE.LineDashedMaterial({ color: "#FF4D5E", dashSize: 0.18, gapSize: 0.16, transparent: true, opacity: 0 });
+  const line = new THREE.Line(g, m); line.computeLineDistances(); line.position.copy(o.group.position); scene.add(line);
+  halos[id] = { line, m, op: 0 };
+}
+
+/* ================= 꼬리표 (HTML) ================= */
+const tagsEl = $("#tags");
+const TAGS = [];
+function addTag(kind, pos3, html, opts = {}) {
+  const e = el("div", "tag " + kind, html); tagsEl.appendChild(e);
+  const t = Object.assign({ e, kind, p: new THREE.Vector3(...pos3), ox: 0, oy: 0 }, opts);
+  TAGS.push(t); return t;
+}
+const MINOR = new Set(["cwpump", "chwpump", "oil", "cond_w", "cond_r", "evap_w", "evap_r"]);
+for (const [id, o] of Object.entries(OBJ)) {
+  const p = o.group.position;
+  const t = addTag("name", [p.x, o.top, p.z], `<i style="background:${CIRCUIT[o.circuit].color}"></i>${o.name}`, { obj: id, oy: -14, minor: MINOR.has(id) });
+  if (id === "cond_w" || id === "evap_w") t.ox = -60; if (id === "cond_r" || id === "evap_r") t.ox = 60;
+}
+// 전체 보기에서만 쓰는 열교환기 이름 (두 회로가 만나는 곳)
+addTag("name", [-2.6, 2.0, -6.2], `<i style="background:conic-gradient(#FF7A3D 0 50%,#A98BFF 0)"></i>응축기`, { overview: true, ox: -30, oy: -14 });
+addTag("name", [-2.6, 2.0, 6.2], `<i style="background:conic-gradient(#A98BFF 0 50%,#4FA6FF 0)"></i>증발기`, { overview: true, ox: -30, oy: -14 });
+for (const zn of ZONES) addTag("zone", [zn.label[0], 0, zn.label[1]], `${CIRCUIT[zn.c].en} · ${CIRCUIT[zn.c].ko}`, { zone: zn, oy: -10 });
+const ANCHORS = [
+  { at: [-4.6, Y, -7], s: ["TCI"], dx: -10, dy: 26 },
+  { at: [3.6, Y, -8.6], s: ["TCO"], dx: 70, dy: 6 },
+  { at: [-1.2, 1.7, -7.7], s: ["TWCD", "TCA", "Cond_Capacity"], dx: -40, dy: -40 },
+  { at: [-3.6, Y, 8.6], s: ["TEI"], dx: -50, dy: 0 },
+  { at: [6.5, Y, 7], s: ["TEO"], dx: 0, dy: -26 },
+  { at: [-1, 1.7, 7.7], s: ["TWED", "TEA", "Evap_Capacity"], dx: -30, dy: 50 },
+  { at: [4.5, Y, -3.4], s: ["PRC", "TR_dis", "Tsh_dis"], dx: 110, dy: -46 },
+  { at: [4.5, Y, 3.4], s: ["PRE", "T_suc", "Tsh_suc"], dx: 20, dy: 62 },
+  { at: [4.5, 2.6, 0], s: ["kW", "COP"], dx: 118, dy: 8 },
+  { at: [1.6, 1.8, -5.45], s: ["TRC"], dx: -10, dy: -44 },
+  { at: [1.6, 1.8, 5.45], s: ["TRE"], dx: -96, dy: 34 },
+  { at: [7.4, 1.2, 1.8], s: ["TO_feed"], dx: 96, dy: 40 },
+];
+const sensorTags = ANCHORS.map((a) => addTag("sensor", a.at, "", { anchor: a, ox: a.dx, oy: a.dy }));
+
+/* ================= 화면 갱신 ================= */
+const tip = $("#tip");
+tagsEl.addEventListener("mouseover", (e) => {
+  const ln = e.target.closest(".ln"); if (!ln) return;
+  const c = ln.dataset.c, v = sensorsNow()[c];
+  tip.innerHTML = `<b>${c}</b>${koName(c)}<div class="s">정상 ${fmt(c, N[c])} ${unit(c)} · 지금 ${fmt(c, v)} ${unit(c)}</div>`;
+  tip.style.opacity = 1;
+});
+tagsEl.addEventListener("mousemove", (e) => { tip.style.left = e.clientX + 14 + "px"; tip.style.top = e.clientY + 14 + "px"; });
+tagsEl.addEventListener("mouseout", (e) => { if (e.target.closest(".ln")) tip.style.opacity = 0; });
+
+function renderLayers() {
+  const nav = $("#layers"); nav.innerHTML = "";
+  for (const L of LAYERS) {
+    const b = el("button", "chip" + (S.layer === L.id ? " on" : ""));
+    const dot = L.id === "all" ? `<span class="c" style="background:conic-gradient(#FF7A3D 0 33%,#A98BFF 0 66%,#4FA6FF 0)"></span>` : `<span class="c" style="background:${CIRCUIT[L.id].color}"></span>`;
+    let alert = "";
+    if (S.fault && L.id === FAULTS[S.fault].circuit) { const c = costNow(); alert = `<span class="alert show${c.zero ? " weak" : ""}"></span>`; }
+    b.innerHTML = `${dot}${L.ko}<span class="k">${L.key}</span>${alert}`;
+    b.onclick = () => setLayer(L.id);
+    nav.appendChild(b);
+  }
+}
+function renderFaults() {
+  const box = $("#faults"); box.innerHTML = "";
+  for (const f of LAYER_FAULTS[S.layer]) {
+    const F = FAULTS[f], c = CIRCUIT[F.circuit].color;
+    if (F.disabled) {
+      const d = el("div", "fault off", `<div class="nm">${F.ko}<small><span class="cdot" style="background:${c}"></span>모델이 진단하지 않는 고장 (학습에서 제외)</small></div><span></span><span></span>`);
+      d.title = "저장소 모델은 증발기 물 유량 감소를 학습에서 뺐습니다";
+      box.appendChild(d); continue;
+    }
+    const on = S.fault === f, sl = on ? S.sl : 0;
+    const d = el("div", "fault" + (on ? " on" : "") + (on && S.running ? " run" : ""));
+    let meter = ""; for (let i = 1; i <= F.max; i++) meter += `<b class="${i <= sl ? "f" : ""}"></b>`;
+    const state = !on ? `${CIRCUIT[F.circuit].ko} · 최대 SL${F.max}` : S.running ? "진행 중 · 3초마다 한 단계" : sl >= F.max ? "데이터에 있는 마지막 단계" : "멈춤 · 누르면 이어서 진행";
+    d.setAttribute("role", "button"); d.tabIndex = 0;
+    d.innerHTML = `<div class="nm">${on && S.running ? '<span class="live"></span>' : ""}${F.ko}<small><span class="cdot" style="background:${c}"></span>${state}</small></div>
+      <div class="slm">${meter}<span>${sl ? "SL" + sl : "꺼짐"}</span></div>
+      <div class="pm"><button data-a="-" ${!on ? "disabled" : ""}>−</button><button data-a="+" ${on && sl >= F.max ? "disabled" : ""}>+</button></div>
+      <div class="prog"><i></i></div>`;
+    d.onclick = () => toggleFault(f);
+    d.onkeydown = (e) => { if (e.key === "Enter") toggleFault(f); };
+    d.querySelector('[data-a="-"]').onclick = (e) => { e.stopPropagation(); stepFault(f, -1); };
+    d.querySelector('[data-a="+"]').onclick = (e) => { e.stopPropagation(); stepFault(f, +1); };
+    box.appendChild(d);
+  }
+  
+}
+function renderSensors() {
+  const sens = sensorsNow(), list = $("#slist"); list.innerHTML = "";
+  for (const c of SENSOR_LAYERS[S.layer]) {
+    const v = sens[c], d = v - N[c];
+    const r = el("div", "srow " + devClass(c, v), `<span class="cd">${c}</span><span class="ko" title="${koName(c)}">${koName(c)}</span><span class="v">${fmt(c, v)} <small style="color:var(--ink3);font-weight:400">${unit(c)}</small></span><span class="d">${S.fault && Math.abs(d) >= 0.005 ? sgn(d, Math.abs(d) >= 40 ? 1 : 2) : "–"}</span>`);
+    list.appendChild(r);
+  }
+  // 3D 꼬리표
+  for (const t of sensorTags) {
+    const show = t.anchor.s.filter((c) => SENSOR_LAYERS[S.layer].includes(c) && (ALWAYS[S.layer].includes(c) || devClass(c, sens[c]) !== ""));
+    t.show = show.length > 0;
+    let worst = "";
+    t.e.innerHTML = show.map((c) => {
+      const v = sens[c], d = v - N[c], cls = devClass(c, v);
+      if (cls === "hi" || (cls === "mid" && worst !== "hi")) worst = cls;
+      return `<div class="ln ${cls}" data-c="${c}"><span class="cd">${c}</span><span class="v">${fmt(c, v)}</span><span class="u">${unit(c)}</span>${S.fault && Math.abs(d) >= 0.005 ? `<span class="d">${sgn(d, Math.abs(d) >= 40 ? 1 : 2)}</span>` : ""}</div>`;
+    }).join("");
+    t.e.className = "tag sensor " + worst;
+  }
+}
+function renderLamp(sens, dTEO, lamp) {
+  const card = $("#lampCard"); card.className = "card lv-" + lamp.lv;
+  $("#teoV").innerHTML = `${sens.TEO.toFixed(2)} <small>°C</small>`;
+  $("#teoD").textContent = `정상 대비 ${sgn(dTEO)} °C` + (lamp.note ? " · " + lamp.note : "");
+  const pill = $("#lampPill"), col = { normal: "#A3AFA7", caution: "var(--caution)", warn: "var(--warn)", danger: "var(--danger)" }[lamp.lv];
+  pill.style.color = col; pill.style.borderColor = col; pill.querySelector("span").textContent = lamp.ko;
+  // 눈금: 0~1 | 1~1.5 | 1.5~2.5 | 2.5~3  → 비율 1:1:2:1 (폭 기준 0.2,0.2,0.4,0.2)
+  const d = Math.max(0, Math.min(3, dTEO));
+  const pos = d <= 1 ? d * 0.2 : d <= 1.5 ? 0.2 + (d - 1) / 0.5 * 0.2 : d <= 2.5 ? 0.4 + (d - 1.5) * 0.4 : 0.8 + (d - 2.5) / 0.5 * 0.2;
+  $("#scaleMk").style.left = `calc(${(pos * 100).toFixed(1)}% - 1px)`;
+}
+function renderDiag(sens, cost) {
+  const st = $("#dState"), kv = $("#dKv"), note = $("#dNote");
+  const g = D.groups[(S.fault || "NORMAL") + ":" + (S.fault ? S.sl : 0)].diagnosis;
+  const bad = g.label !== "NORMAL";
+  st.className = "st" + (bad ? " bad" : "");
+  st.querySelector("span").textContent = bad ? `${D.fault_ko[g.label]} · SL${g.sl} ${sevWord(S.fault, g.sl)}` : "정상 운전 중";
+  $("#dConf").textContent = `모델 확신 ${(g.location[0].p * 100).toFixed(0)}%`;
+  note.className = "note"; note.textContent = "";
+  if (!bad) { kv.innerHTML = ""; if (S.fault) { note.className = "note warn"; note.textContent = "모델 판정이 넣은 고장과 다릅니다."; } return; }
+  const ev = topEvidence(sens)[0], F = FAULTS[S.fault];
+  kv.innerHTML = `<dt>근거</dt><dd>${koName(ev.c)} <span class="m">${sgn(ev.d, Math.abs(ev.d) >= 40 ? 0 : 1)} ${unit(ev.c)}</span></dd><dt>조치</dt><dd>${F.action}</dd>`;
+  if (!g.correct) { note.className = "note warn"; note.textContent = "모델 판정이 넣은 단계와 다릅니다."; }
+  else if (cost && cost.est) { note.className = "note warn"; note.textContent = "최대 요금은 추정값 (실제보다 클 수 있음)"; }
+}
+function renderChain(sens, cost) {
+  const dTEO = sens.TEO - N.TEO, dTCO = sens.TCO - N.TCO;
+  const main = Math.abs(dTEO) >= Math.abs(dTCO) ? ["TEO", dTEO] : ["TCO", dTCO];
+  ["#cWaterS", "#cCopS", "#cKwS"].forEach((q) => ($(q).textContent = ""));
+  if (!S.fault) {
+    $("#cWater").innerHTML = `±0.00 <small>°C</small>`;
+    $("#cCop").innerHTML = `${NORMAL_COP.toFixed(2)}`;
+    $("#cKw").innerHTML = `0 <small>kWh/시간</small>`;
+    $("#cMoney").innerHTML = `<dt>시간당</dt><dd>0원</dd><dt>한 달</dt><dd class="hl">0원</dd>`;
+    return;
+  }
+  $("#cWater").innerHTML = `${main[0]} ${sgn(main[1])} <small>°C</small>`;
+  $("#cCop").innerHTML = `${NORMAL_COP.toFixed(2)} → ${cost.cop.toFixed(2)}`;
+  if (cost.zero) {
+    $("#cKw").innerHTML = `<span class="gray">구분 불가 (≈0)</span>`;
+    $("#cMoney").innerHTML = `<dt>시간당</dt><dd class="gray">≈0</dd><dt>한 달</dt><dd class="gray">구분 불가</dd>`;
+    return;
+  }
+  $("#cCopS").textContent = `${sgn((cost.cop / NORMAL_COP - 1) * 100, 1)}%`;
+  $("#cKw").innerHTML = `+${cost.lo.toFixed(2)}~${cost.hi.toFixed(2)} <small>kWh/시간</small>`;
+  $("#cMoney").innerHTML = `<dt>시간당</dt><dd>${won(cost.hLo)} ~ ${won(cost.hHi)}원</dd>
+    <dt>한 달 <span class="badge">잠정</span></dt><dd class="hl">${man(cost.mLo)} ~ ${man(cost.mHi)}만 원</dd>`;
+}
+function renderSpark() {
+  const svg = $("#sparkSvg"), C = S.cum;
+  if (!C.length) { svg.innerHTML = `<line x1="0" y1="49" x2="200" y2="49" stroke="#26302A" stroke-width="1" vector-effect="non-scaling-stroke"/>`; $("#sparkS").textContent = S.fault ? (costNow().zero ? "구분 불가(≈0)라 쌓이지 않습니다" : "쌓는 중… · 1초 = 운전 1시간") : "고장을 넣으면 쌓입니다 · 1초 = 운전 1시간"; return; }
+  const n = Math.max(24, C.length), maxV = C[C.length - 1].hi || 1;
+  const x = (i) => (i / (n - 1)) * 200, y = (v) => 48 - (v / maxV) * 44;
+  const top = C.map((c, i) => `${x(i).toFixed(1)},${y(c.hi).toFixed(1)}`).join(" ");
+  const bot = C.map((c, i) => `${x(i).toFixed(1)},${y(c.lo).toFixed(1)}`).reverse().join(" ");
+  svg.innerHTML = `<polygon points="${top} ${bot}" fill="rgba(34,194,115,.18)"/><polyline points="${top}" fill="none" stroke="#3EDC8C" stroke-width="1.6" vector-effect="non-scaling-stroke"/><polyline points="${C.map((c, i) => `${x(i).toFixed(1)},${y(c.lo).toFixed(1)}`).join(" ")}" fill="none" stroke="#14603B" stroke-width="1.2" vector-effect="non-scaling-stroke"/><circle cx="${x(C.length - 1)}" cy="${y(C[C.length - 1].hi)}" r="2.5" fill="#86EDB6"/>`;
+  const l = C[C.length - 1];
+  $("#sparkS").textContent = `${C.length}시간 운전: ${won(Math.round(l.lo))} ~ ${won(Math.round(l.hi))}원`;
+}
+function renderDrawers(cost) {
+  const season = seasonOf(S.date), bands = bandsOf(S.date), hourNow = new Date().getHours(), bandNow = bands[hourNow];
+  const days = new Date(S.date.getFullYear(), S.date.getMonth() + 1, 0).getDate();
+  const wk = ["일", "월", "화", "수", "목", "금", "토"][S.date.getDay()];
+  $("#fbSeason").textContent = `${season} · 24시간 운용`;
+  $("#d24").innerHTML = `<h5>24시간 운용</h5><p>냉동 창고 칠러는 <b>24시간 365일</b> 운전한다고 가정합니다. 평균 부하 기준입니다.</p>
+    <div class="formula">하루 = Σ(24시간 각각의 추가 전력 × 그 시간대 단가)<br>한 달 = 하루 × 그 달 일수 (<b>${days}일</b>)</div>
+    <p class="small">그래서 하루·한 달 요금에는 '잠정' 배지를 붙입니다. 시간대표(경·중간·최대부하가 몇 시인지)를 한전 표와 아직 대조하지 못했습니다.</p>`;
+  const rows = ["여름", "봄가을", "겨울"].map((s) => `<tr class="${s === season ? "hl" : ""}"><td>${s}${s === "여름" ? " (6~8월)" : s === "겨울" ? " (11~2월)" : " (3~5, 9~10월)"}</td>${["경부하", "중간부하", "최대부하"].map((b) => `<td class="${s === season && BAND[bandNow] === b ? "hl" : ""}">${D.price[s][b].toFixed(1)}</td>`).join("")}</tr>`).join("");
+  const strip = bands.map((b, h) => `<span title="${h}시 ${BAND[b]}" style="flex:1;height:10px;border-radius:2px;background:${b === "P" ? "#3EDC8C" : b === "M" ? "#14603B" : "#26302A"};${h === hourNow ? "outline:1px solid #E9EFEA;outline-offset:1px" : ""}"></span>`).join("");
+  $("#dPrice").innerHTML = `<h5>요금제와 단가</h5><p>산업용(을) 고압A 선택II, 2025-04-01 기준. 단위 원/kWh. 지금 계절과 지금 시각(${hourNow}시)의 칸을 강조했습니다.</p>
+    <table><tr><th>계절</th><th>경부하</th><th>중간부하</th><th>최대부하</th></tr>${rows}</table>
+    <p class="small" style="margin-top:10px">기준 날짜 ${S.date.getFullYear()}-${String(S.date.getMonth() + 1).padStart(2, "0")}-${String(S.date.getDate()).padStart(2, "0")} (${wk}) 의 시간대 · 0시 → 23시${S.date.getDay() === 0 ? " · 일요일은 전 시간 경부하" : S.date.getDay() === 6 ? " · 토요일은 최대부하를 중간부하로" : ""}</p>
+    <div style="display:flex;gap:2px;margin:6px 0 4px">${strip}</div>
+    <p class="small">■ 최대부하 ■ 중간부하 ■ 경부하 · 2025-04-01 요금표 기준, 시간대표 미확인</p>`;
+  const ft = ["CONDENSER_FLOW", "NON_CONDENSABLES", "REFRIGERANT_LEAK"].map((f) => Object.entries(D.fault_table[f]).map(([sl, [p, lo, hi]]) => `<tr class="${S.fault === f && String(S.sl) === sl ? "hl" : ""}"><td>${FAULTS[f].ko} SL${sl}</td><td>${p}%</td><td>${lo.toFixed(2)}</td><td>${hi == null ? (Math.round(p * D.high_load_normal_kw) / 100).toFixed(2) + "*" : hi.toFixed(2)}</td></tr>`).join("")).join("");
+  const c = cost && !cost.zero ? cost : null;
+  $("#dKw").innerHTML = `<h5>압축기 전력 계산표</h5>
+    <table><tr><th>정상 압축기 전력</th><th>부하 낮음</th><th>중간</th><th>높음</th></tr><tr><td>kW</td><td>${D.normal_kw.low}</td><td>${D.normal_kw.mid}</td><td>${D.normal_kw.high}</td></tr></table>
+    <div class="formula">현재 COP = 정상 COP ÷ (1 + r)${c ? ` = ${NORMAL_COP.toFixed(2)} ÷ ${(1 + c.pct / 100).toFixed(3)} = <b>${c.cop.toFixed(2)}</b>` : ""}<br>
+    추가 전력 = 고장표 실측값 (부하 낮음 ~ 높음)${c ? ` = <b>${c.lo.toFixed(2)} ~ ${c.hi.toFixed(2)}</b> kWh/시간` : ""}<br>
+    시간당 = 추가 전력 × ${seasonOf(S.date)} 세 단가 평균${c ? ` (${c.avg.toFixed(1)}원) = <b>${won(c.hLo)} ~ ${won(c.hHi)}원</b>` : ""}</div>
+    <table><tr><th>고장표 (27개 운전 조건 평균)</th><th>r</th><th>낮음 kWh</th><th>높음 kWh</th></tr>${ft}</table>
+    <p class="small">* 냉매 누설 SL2는 낮은 부하만 측정되어 최대값은 r × 20.8 kW로 추정 (실제보다 클 수 있음). 응축기 물 유량 감소 SL1·2는 정상 흔들림(약 2%)보다 작아 0으로 처리.</p>`;
+}
+
+let flashTimer = [];
+function traceChain() {
+  // 바뀐 칸을 왼쪽부터 차례로 밝힌다 (250ms 간격)
+  flashTimer.forEach(clearTimeout); flashTimer = [];
+  const cells = [...document.querySelectorAll(".chain .cell")], arrows = [...document.querySelectorAll(".chain .arrow")];
+  cells.forEach((c) => c.classList.remove("flash")); arrows.forEach((a) => a.classList.remove("lit"));
+  cells.forEach((c, i) => {
+    flashTimer.push(setTimeout(() => { c.classList.add("flash"); if (arrows[i]) arrows[i].classList.add("lit"); }, i * 250));
+    flashTimer.push(setTimeout(() => { c.classList.remove("flash"); if (arrows[i]) arrows[i].classList.remove("lit"); }, i * 250 + 1400));
+  });
+}
+let toastT;
+function toast(html) { const t = $("#toast"); t.querySelector("span").innerHTML = html; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2200); }
+
+function apply(changed) {
+  const sens = sensorsNow(), cost = costNow(), dTEO = sens.TEO - N.TEO, lamp = lampOf(dTEO);
+  renderLayers(); renderFaults(); renderSensors(); renderLamp(sens, dTEO, lamp); renderDiag(sens, cost); renderChain(sens, cost); renderSpark(); renderDrawers(cost);
+  if (changed) traceChain();
+  // 3D: 배관 흐름 속도와 물 색
+  for (const p of PIPES) {
+    p.tCol = p.tempOf ? heatColor(CIRCUIT[p.c].color, sens[p.tempOf] - N[p.tempOf], p.c === "nh3" ? REFRIG : WATER) : new THREE.Color(CIRCUIT[p.c].color);
+    if (!p.col) p.col = p.tCol.clone();
+    p.speed = S.fault === "CONDENSER_FLOW" && p.c === "cw" ? 1 - 0.19 * S.sl : S.fault === "REFRIGERANT_LEAK" && p.c === "nh3" ? 1 - 0.25 * S.sl : 1;
+  }
+  for (const id in HEAT_SRC) { const [c, sc] = HEAT_SRC[id]; OBJ[id].tCol = heatColor(CIRCUIT[OBJ[id].circuit].color, sens[c] - N[c], sc); }
+  for (const id in OBJ) OBJ[id].tGlow = S.fault && FAULTS[S.fault].at.includes(id) ? 1 : 0;
+}
+
+/* ================= 동작 ================= */
+function setLayer(id) { if (S.layer === id) return; S.layer = id; setCameraTarget(); apply(false); }
+function startFault(f, sl, run) {
+  const prev = S.fault;
+  S.fault = f; S.sl = sl; S.running = run; S.lastStep = performance.now();
+  if (prev !== f) { S.cum = []; S.simHour = 0; }
+  toast(prev && prev !== f ? `<b>${FAULTS[prev].ko}</b> 끄고 → <b>${FAULTS[f].ko} SL${sl}</b>` : `<b>${FAULTS[f].ko}</b> 정상 → SL${sl}`);
+  apply(true);
+}
+function toggleFault(f) {
+  if (S.fault !== f) return startFault(f, 1, true);
+  if (S.sl >= FAULTS[f].max && !S.running) { toast(`<b>${FAULTS[f].ko}</b> 데이터에 있는 마지막 단계 (SL${S.sl})`); return; }
+  S.running = !S.running; S.lastStep = performance.now(); apply(false);
+}
+function stepFault(f, dir) {
+  if (S.fault !== f) { if (dir > 0) startFault(f, 1, false); return; }
+  const from = S.sl, to = from + dir;
+  S.running = false;
+  if (to <= 0) { resetAll(false); toast(`<b>${FAULTS[f].ko}</b> 꺼짐 → 정상`); return; }
+  if (to > FAULTS[f].max) return;
+  S.sl = to; toast(`<b>${FAULTS[f].ko}</b> SL${from} → SL${to}`); apply(true);
+}
+function resetAll(layerToo) { S.fault = null; S.sl = 0; S.running = false; S.cum = []; S.simHour = 0; if (layerToo) { S.layer = "all"; setCameraTarget(); } apply(true); }
+$("#reset").onclick = () => { resetAll(true); toast("정상으로 되돌림"); };
+
+// 날짜 (오늘 자동, 바꿀 수 있음)
+const dateInput = $("#date");
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+dateInput.value = iso(S.date);
+dateInput.addEventListener("change", () => { const m = dateInput.value.match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return; S.date = new Date(+m[1], +m[2] - 1, +m[3]); S.cum = []; S.simHour = 0; apply(true); });
+
+// 정보칸
+document.querySelectorAll(".drawer-btn").forEach((b) => b.addEventListener("click", () => {
+  const id = b.dataset.d, open = !$("#" + id).classList.contains("show");
+  document.querySelectorAll(".drawer").forEach((d) => d.classList.remove("show")); document.querySelectorAll(".drawer-btn").forEach((x) => x.classList.remove("on"));
+  if (open) { const d = $("#" + id); d.style.left = Math.max(28, b.getBoundingClientRect().left) + "px"; d.classList.add("show"); b.classList.add("on"); }
+}));
+addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "Escape") { document.querySelectorAll(".drawer").forEach((d) => d.classList.remove("show")); document.querySelectorAll(".drawer-btn").forEach((x) => x.classList.remove("on")); }
+  const L = LAYERS.find((l) => l.key === e.key); if (L) setLayer(L.id);
+  if (e.key === " " && S.fault) { e.preventDefault(); toggleFault(S.fault); }
+});
+
+// 누적 요금: 1초 = 운전 1시간
+setInterval(() => {
+  if (!S.fault) return; const c = costNow(); if (c.zero) return;
+  const h = (new Date().getHours() + S.simHour) % 24, price = c.price[BAND[c.bands[h]]];
+  const last = S.cum[S.cum.length - 1] || { lo: 0, hi: 0 };
+  S.cum.push({ lo: last.lo + c.lo * price, hi: last.hi + c.hi * price }); S.simHour++;
+  if (S.cum.length > 24 * 14) S.cum.shift();
+  renderSpark();
+}, 1000);
+
+/* ================= 카메라 · 그리기 ================= */
+const VIEWS = { all: { c: [0.6, 0, 0.4], d: 56 }, cw: { c: [-3.6, 1.4, -7.4], d: 41 }, ew: { c: [3.8, 0, 8.0], d: 38 }, nh3: { c: [1.6, 0, 0], d: 40 } };
+const ISO = new THREE.Vector3(1, 0.92, 1).normalize();
+const cam = { c: new THREE.Vector3(0.3, 0, 0), d: 56, tc: new THREE.Vector3(0.6, 0, 0.4), td: 56, yaw: 0, pitch: 0, ty: 0, tp: 0 };
+function setCameraTarget() { const v = VIEWS[S.layer]; cam.tc.set(...v.c); cam.td = v.d; }
+addEventListener("pointermove", (e) => { cam.ty = (e.clientX / innerWidth - 0.5) * 0.12; cam.tp = (e.clientY / innerHeight - 0.5) * 0.06; });
+addEventListener("pointerleave", () => { cam.ty = 0; cam.tp = 0; });
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  // 장면 중심을 왼쪽 글과 오른쪽 카드 사이로 옮긴다
+  const left = document.querySelector(".copy").getBoundingClientRect().right, right = document.querySelector(".cards").getBoundingClientRect().left;
+  const shiftX = (left + right) / 2 - w / 2, shiftY = (60 - 180) / 2;
+  camera.setViewOffset(w, h, -shiftX, -shiftY, w, h);
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+new ResizeObserver(() => {
+  const h = document.querySelector(".chain").offsetHeight;
+  document.documentElement.style.setProperty("--chainH", h + "px");
+  resize();
+}).observe(document.querySelector(".chain"));
+
+// 열교환기는 두 회로가 만나는 곳: 고른 회로의 짝이 되는 다른 쪽 절반은 회색 테두리로 남긴다
+const TWIN_CIRCUIT = { cond_w: "nh3", cond_r: "cw", evap_w: "nh3", evap_r: "ew" };
+function ghostFor(id) {
+  const o = OBJ[id];
+  if (S.layer === "all" || o.circuit === S.layer || !o.half) return 0;
+  return TWIN_CIRCUIT[id] === S.layer ? 1 : 0;
+}
+const tmp = new THREE.Vector3();
+const GRAY = new THREE.Color("#66726A");
+let prevT = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - prevT) / 1000); prevT = now;
+  const k = 1 - Math.exp(-dt * 6), kf = 1 - Math.exp(-dt * 9);
+  U.time.value += dt;
+  // 고장 자동 진행: 3초마다 한 단계
+  if (S.fault && S.running) {
+    const F = FAULTS[S.fault], el2 = now - S.lastStep;
+    const bar = document.querySelector(".fault.on .prog i"); if (bar) bar.style.width = Math.min(100, (el2 / 3000) * 100) + "%";
+    if (el2 >= 3000) {
+      if (S.sl < F.max) { const from = S.sl; S.sl++; S.lastStep = now; if (S.sl >= F.max) S.running = false; toast(`<b>${F.ko}</b> SL${from} → SL${S.sl}${S.sl >= F.max ? " · 데이터에 있는 마지막 단계" : ""}`); apply(true); }
+      else { S.running = false; apply(false); }
+    }
+  }
+  // 카메라
+  cam.c.lerp(cam.tc, k); cam.d += (cam.td - cam.d) * k; cam.yaw += (cam.ty - cam.yaw) * k; cam.pitch += (cam.tp - cam.pitch) * k;
+  const dir = ISO.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), cam.yaw); dir.y += cam.pitch; dir.normalize();
+  camera.position.copy(cam.c).addScaledVector(dir, cam.d); camera.lookAt(cam.c);
+  // 설비
+  for (const id in OBJ) {
+    const o = OBJ[id], show = S.layer === "all" || o.circuit === S.layer ? 1 : 0, gh = ghostFor(id);
+    o.op += (show - o.op) * kf; o.ghost += (gh - o.ghost) * kf; o.glow += (o.tGlow - o.glow) * k;
+    const pulse = o.glow * (0.55 + 0.45 * Math.sin(U.time.value * 4));
+    o.col.lerp(o.tCol, k);
+    o.fills.forEach((m) => { m.uniforms.uOpacity.value = o.op; m.uniforms.uGlow.value = pulse; m.uniforms.uColor.value.copy(o.col); });
+    o.edges.forEach((m) => { m.opacity = Math.max(o.op * 0.9, o.ghost * 0.5); m.color.copy(o.col).lerp(GRAY, o.ghost * (1 - o.op)); });
+    o.group.visible = o.op > 0.01 || o.ghost > 0.01;
+  }
+  for (const p of PIPES) {
+    const show = S.layer === "all" || p.c === S.layer ? 1 : 0; p.op += (show - p.op) * kf;
+    p.col.lerp(p.tCol, k); p.core.uniforms.uColor.value.copy(p.col); p.halo.color.copy(p.col);
+    p.core.uniforms.uOpacity.value = p.op; p.halo.opacity = 0.12 * p.op;
+    p.core.uniforms.uPhase.value += dt * 1.1 * p.speed * (REDUCED ? 0.2 : 1);
+  }
+  for (const zn of ZONES) { const show = S.layer === "all" || zn.c === S.layer ? 1 : 0; zn.op += (show - zn.op) * kf; zn.mat.opacity = 0.42 * zn.op; }
+  for (const id in halos) {
+    const h = halos[id], on = S.fault && FAULTS[S.fault].at.includes(id) && (S.layer === "all" || OBJ[id].circuit === S.layer) ? 1 : 0;
+    h.op += (on - h.op) * k; h.m.opacity = h.op * 0.9; h.line.rotation.y = U.time.value * 0.25; h.line.visible = h.op > 0.01;
+  }
+  renderer.render(scene, camera);
+  // 꼬리표 위치
+  const w = innerWidth, hgt = innerHeight;
+  for (const t of TAGS) {
+    let op;
+    if (t.overview) op = S.layer === "all" ? 1 : 0;
+    else if (t.kind === "name") op = t.minor && S.layer === "all" ? 0 : Math.max(OBJ[t.obj].op, OBJ[t.obj].ghost * 0.55);
+    else if (t.kind === "zone") op = t.zone.op;
+    else op = t.show ? 1 : 0;
+    tmp.copy(t.p).project(camera);
+    const x = (tmp.x * 0.5 + 0.5) * w + t.ox, y = (-tmp.y * 0.5 + 0.5) * hgt + t.oy;
+    t.e.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-50%)`;
+    const o = op > 0.02 ? (t.kind === "sensor" ? 1 : op) : 0;
+    if (t.lastOp !== o) { t.e.style.opacity = o; t.e.style.pointerEvents = o && t.kind === "sensor" ? "auto" : "none"; t.lastOp = o; }
+  }
+  requestAnimationFrame(frame);
+}
+
+resize(); setCameraTarget(); apply(false); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
