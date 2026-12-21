@@ -1336,13 +1336,13 @@ function frame(now) {
 const RPD = /*__REPLAY__*/;
 const RP = { i: 0, playing: false, speed: 1, row: null, sens: null, last: 0, acc: 0, cum: [], hrs: [], prevKey: "", list: [], sc: 0 };
 let SCEN = [];
-const PAD = 12; // 고장 앞뒤로 붙이는 정상 행 수 (10분 × 12 = 2시간)
+const PAD = 12; // 고장 앞에 붙이는 정상 행 수 (10분 × 12 = 2시간). 끝은 고장 마지막 행.
 const FAULT_COL = { NORMAL: null, CONDENSER_FLOW: "#FF7A3D", NON_CONDENSABLES: "#A98BFF", REFRIGERANT_LEAK: "#FF4D5E", EVAPORATOR_FLOW: "#4FA6FF" };
 const parseT = (t) => { const m = t.match(/(\d+)-(\d+)-(\d+)[ T](\d+):(\d+)/); return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]); };
 const WK = ["일", "월", "화", "수", "목", "금", "토"];
 function rpLabel(label, sl) { return label === "NORMAL" ? "정상" : `${D.fault_ko[label] || label} SL${sl}`; }
 // 행마다 추가 요금(모델 판정 기준)을 미리 쌓아 둔다: 행 간격(보통 10분) × 그 시각 단가
-// 데이터를 고장별 시나리오로 나눈다: 정답 고장이 이어지는 구간 + 앞뒤 정상 PAD 행
+// 데이터를 고장별 시나리오로 나눈다: 앞 정상 PAD 행 + 정답 고장이 이어지는 구간 (고장으로 끝남)
 function rpScenarios() {
   RPD.rows.forEach((r) => (r.time = parseT(r.t)));
   const runs = [];
@@ -1352,7 +1352,7 @@ function rpScenarios() {
     if (last && last.label === lab && last.end === i - 1) last.end = i; else runs.push({ label: lab, start: i, end: i });
   });
   SCEN = runs.map((u) => {
-    const a = Math.max(0, u.start - PAD), b = Math.min(RPD.rows.length - 1, u.end + PAD);
+    const a = Math.max(0, u.start - PAD), b = u.end;
     return { label: u.label, list: Array.from({ length: b - a + 1 }, (_, k) => a + k) };
   });
   const box = $("#rpSc");
