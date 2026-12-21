@@ -19,6 +19,22 @@
 | 마우스 휠 | 3D 확대·축소 (더블클릭·초기화로 원래대로) |
 | 초기화 | 정상으로 되돌림 (각도도 원래대로) |
 
+### 리플레이 모드
+
+오른쪽 위 **[리플레이]** 를 누르면 `replay_data/test_timeseries_score.csv` (349행, 2026-01-05 ~ 01-07, 10분 간격)를 **0.5초에 한 행**씩 재생합니다.
+
+| 조작 | 동작 |
+|---|---|
+| ▶ / Space | 재생 · 일시정지 |
+| ×1 ×2 ×4 | 재생 속도 |
+| 시간 띠 누르기·끌기 / ← → | 그 시점으로 이동 · 한 행씩 이동 |
+| 초기화 | 처음부터 다시 |
+
+- 행마다 센서 → 모델 진단 → 추가 요금 → 경고등 → 3D 색이 바뀝니다. 정상 기준은 그 행의 운전점(TEI·TCI)에 가장 가까운 FrostByte 정상 중앙값입니다.
+- 시간 띠 색은 **정답**(CSV의 Label·SL), 위의 ▼ 표시는 **모델이 틀린 행**입니다. 이 데이터에서 모델은 349행 중 334행을 맞혔고, 틀린 행은 주로 응축기 유량 SL1·SL2입니다.
+- 누적 추가 요금은 모델 판정 기준으로 행 간격(10분) × 그 시각 단가를 더한 값입니다.
+- `Source = synthetic_fault` 행에는 '합성 데이터' 배지가 붙습니다.
+
 설비와 배관 색은 정상 대비 온도를 따릅니다. 오르면 노랑을 거쳐 빨강, 내리면 하늘색이 됩니다.
 
 ## 데이터와 계산
@@ -36,6 +52,9 @@ dashboard/
 ├─ template.html        화면 원본 (고칠 때는 이 파일)
 ├─ precompute.py        data.json 생성 (센서 중앙값 · 모델 판정 · 요금표)
 ├─ data.json            precompute.py 결과
+├─ precompute_replay.py replay.json 생성 (행마다 모델 판정 · 운전점별 정상값)
+├─ replay.json          precompute_replay.py 결과
+├─ replay_data/         리플레이 원본 CSV
 ├─ build.py             template + three.js + data.json → chiller_dashboard.html
 ├─ vendor/three.min.js  three.js r159 (MIT)
 ├─ vendor/Pretendard-*.subset.woff2  Pretendard 1.3.9 SemiBold·Bold·ExtraBold, 한글 2,350자 서브셋 (SIL OFL 1.1, vendor/Pretendard-LICENSE.txt)
@@ -47,6 +66,10 @@ dashboard/
    cd ../hyAI_1st_project
    uv sync
    uv run python ../dashboard/precompute.py
+   ```
+   리플레이 데이터(`replay.json`)는 이렇게 다시 만듭니다.
+   ```
+   uv run python ../dashboard/precompute_replay.py ../dashboard/replay_data/test_timeseries_score.csv
    ```
 2. 화면만 고쳤다면 이것만 실행합니다.
    ```
