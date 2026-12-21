@@ -1340,6 +1340,25 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(BG, 70, 130);
 const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 600);
 const U = { time: { value: 0 } };
+// 진한 색 + 두꺼운 빛나는 테두리. false 로 바꾸면 이전(얇은 선, 옅은 유리) 모습으로 돌아간다.
+const VIVID = true;
+// 모서리 선을 얇은 원기둥으로 바꿔 한 덩어리로 합친다 (WebGL 선은 1px 고정이라 두께를 줄 수 없음)
+function thickEdges(geo, r) {
+  const e = new THREE.EdgesGeometry(geo, 25).attributes.position, pos = [], nor = [];
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), q = new THREE.Quaternion();
+  for (let i = 0; i < e.count; i += 2) {
+    a.fromBufferAttribute(e, i); b.fromBufferAttribute(e, i + 1);
+    const len = a.distanceTo(b); if (len < 1e-4) continue;
+    const c = new THREE.CylinderGeometry(r, r, len + r * 1.6, 6, 1, false).toNonIndexed();
+    q.setFromUnitVectors(up, b.clone().sub(a).normalize());
+    m.compose(a.clone().add(b).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1));
+    c.applyMatrix4(m);
+    pos.push(...c.attributes.position.array); nor.push(...c.attributes.normal.array);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  return g;
+}
 
 // 바닥 격자 (중심에서 멀어질수록 사라짐)
 {
@@ -1361,14 +1380,14 @@ const U = { time: { value: 0 } };
 function glassMat(color) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: 1 }, uGlow: { value: 0 }, uH: { value: 2 } },
+    uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: 1 }, uGlow: { value: 0 }, uH: { value: 2 }, uVivid: { value: VIVID ? 1 : 0 } },
     vertexShader: `varying vec3 vN; varying vec3 vV; varying float vY; uniform float uH;
       void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); vY = clamp(position.y/uH+0.5,0.0,1.0); gl_Position = projectionMatrix*mv; }`,
-    fragmentShader: `uniform vec3 uColor; uniform float uOpacity; uniform float uGlow; varying vec3 vN; varying vec3 vV; varying float vY;
+    fragmentShader: `uniform vec3 uColor; uniform float uOpacity; uniform float uGlow; uniform float uVivid; varying vec3 vN; varying vec3 vV; varying float vY;
       void main(){ vec3 n = normalize(vN); float fr = pow(1.0-clamp(abs(dot(n,vV)),0.0,1.0),2.6);
         float top = smoothstep(0.55,0.95,n.y);
-        vec3 c = uColor*(0.16+0.22*vY) + uColor*top*0.3 + uColor*fr*1.0 + uColor*uGlow*0.6;
-        float a = (0.14 + 0.6*fr + 0.12*top + 0.3*uGlow)*uOpacity;
+        vec3 c = uColor*(uVivid*0.22 + 0.16+0.22*vY) + uColor*top*(0.3+0.25*uVivid) + uColor*fr*1.0 + uColor*uGlow*0.6;
+        float a = (0.14 + 0.24*uVivid + 0.6*fr + 0.12*top + 0.3*uGlow)*uOpacity;
         gl_FragColor = vec4(c, a); }`,
   });
 }
@@ -1395,9 +1414,17 @@ function addComp(id, circuit, parts, pos, opts = {}) {
   for (const p of parts) {
     const fm = glassMat(CIRCUIT[circuit].color); fm.uniforms.uH.value = p.h || 2;
     const mesh = new THREE.Mesh(p.geo, fm); mesh.position.set(...(p.at || [0, 0, 0])); if (p.rot) mesh.rotation.set(...p.rot);
-    const em = new THREE.LineBasicMaterial({ color: CIRCUIT[circuit].color, transparent: true, opacity: 0.9 });
-    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(p.geo, 25), em); edge.position.copy(mesh.position); edge.rotation.copy(mesh.rotation);
-    group.add(mesh, edge); fills.push(fm); edges.push(em);
+    group.add(mesh); fills.push(fm);
+    if (VIVID) {
+      const core = new THREE.MeshBasicMaterial({ color: CIRCUIT[circuit].color, transparent: true, depthWrite: false });
+      const glow = new THREE.MeshBasicMaterial({ color: CIRCUIT[circuit].color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+      core.userData.k = 1; glow.userData.k = 0.28;
+      for (const [mat, r] of [[core, 0.045], [glow, 0.13]]) { const e = new THREE.Mesh(thickEdges(p.geo, r), mat); e.position.copy(mesh.position); e.rotation.copy(mesh.rotation); group.add(e); edges.push(mat); }
+    } else {
+      const em = new THREE.LineBasicMaterial({ color: CIRCUIT[circuit].color, transparent: true, opacity: 0.9 });
+      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(p.geo, 25), em); edge.position.copy(mesh.position); edge.rotation.copy(mesh.rotation);
+      group.add(edge); edges.push(em);
+    }
   }
   scene.add(group);
   OBJ[id] = { group, fills, edges, circuit, half: !!opts.half, name: opts.name, op: 0, ghost: 0, glow: 0, tGlow: 0, top: opts.top || 2.5, col: new THREE.Color(CIRCUIT[circuit].color), tCol: new THREE.Color(CIRCUIT[circuit].color) };
@@ -1469,7 +1496,7 @@ const PIPES = [
 for (const p of PIPES) {
   const path = roundedPath(p.pts);
   const len = path.getLength();
-  const rad = p.gas ? 0.2 : p.thin ? 0.09 : 0.13;
+  const rad = (p.gas ? 0.2 : p.thin ? 0.09 : 0.13) * (VIVID ? 1.35 : 1);
   const core = flowMat(CIRCUIT[p.c].color, p.gas); core.uniforms.uLen.value = len;
   const coreMesh = new THREE.Mesh(new THREE.TubeGeometry(path, Math.ceil(len * 10), rad, 10, false), core);
   const halo = new THREE.MeshBasicMaterial({ color: CIRCUIT[p.c].color, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -1832,13 +1859,13 @@ function frame(now) {
     const pulse = o.glow * (0.55 + 0.45 * Math.sin(U.time.value * 4));
     o.col.lerp(o.tCol, k);
     o.fills.forEach((m) => { m.uniforms.uOpacity.value = o.op; m.uniforms.uGlow.value = pulse; m.uniforms.uColor.value.copy(o.col); });
-    o.edges.forEach((m) => { m.opacity = Math.max(o.op * 0.9, o.ghost * 0.5); m.color.copy(o.col).lerp(GRAY, o.ghost * (1 - o.op)); });
+    o.edges.forEach((m) => { m.opacity = Math.max(o.op * 0.9, o.ghost * 0.5) * (m.userData.k ?? 1); m.color.copy(o.col).lerp(GRAY, o.ghost * (1 - o.op)); });
     o.group.visible = o.op > 0.01 || o.ghost > 0.01;
   }
   for (const p of PIPES) {
     const show = S.layer === "all" || p.c === S.layer ? 1 : 0; p.op += (show - p.op) * kf;
     p.col.lerp(p.tCol, k); p.core.uniforms.uColor.value.copy(p.col); p.halo.color.copy(p.col);
-    p.core.uniforms.uOpacity.value = p.op; p.halo.opacity = 0.12 * p.op;
+    p.core.uniforms.uOpacity.value = p.op; p.halo.opacity = (VIVID ? 0.22 : 0.12) * p.op;
     p.core.uniforms.uPhase.value += dt * 1.1 * p.speed * (REDUCED ? 0.2 : 1);
   }
   for (const zn of ZONES) { const show = S.layer === "all" || zn.c === S.layer ? 1 : 0; zn.op += (show - zn.op) * kf; zn.mat.opacity = 0.42 * zn.op; }
