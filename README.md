@@ -71,7 +71,15 @@ dashboard/
 └─ chiller_dashboard.html  완성본
 ```
 
-1. `data.json`을 다시 만들 때만 필요합니다. 이 폴더 옆에 `hyAI_1st_project` 저장소와 `FrostByte_2019.csv`를 두고 다음을 실행합니다.
+1. `data.json`을 다시 만들 때만 필요합니다. `FrostByte_2019.csv`가 필요합니다(저장소 폴더 또는 그 바로 위 폴더에 둡니다).
+
+   **hyAI_1st_project 저장소 안의 `dashboard/` 에서 쓸 때** (저장소 폴더에서 실행):
+   ```
+   uv sync
+   uv run python dashboard/precompute.py
+   uv run python dashboard/precompute_replay.py dashboard/replay_data/test_timeseries_score.csv
+   ```
+   **이 폴더를 `hyAI_1st_project` 옆에 따로 둘 때:**
    ```
    cd ../hyAI_1st_project
    uv sync

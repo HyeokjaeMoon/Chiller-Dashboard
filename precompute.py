@@ -17,8 +17,9 @@ import joblib
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parent / "hyAI_1st_project"
-CSV = HERE.parent / "FrostByte_2019.csv"
+# hyAI_1st_project 안의 dashboard/ 에 있으면 바로 위가 저장소, 따로 있으면 옆 폴더가 저장소
+REPO = HERE.parent if (HERE.parent / "src").is_dir() else HERE.parent / "hyAI_1st_project"
+CSV = next((d / "FrostByte_2019.csv" for d in (HERE.parent, REPO, REPO.parent) if (d / "FrostByte_2019.csv").exists()), REPO.parent / "FrostByte_2019.csv")
 sys.path.insert(0, str(REPO))
 
 from src import cost  # noqa: E402
