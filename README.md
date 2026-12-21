@@ -4,7 +4,7 @@
 
 ## 바로 보기
 
-`chiller_dashboard.html`을 내려받아 브라우저로 여세요. 파일 하나에 three.js와 데이터가 모두 들어 있어 인터넷 없이 열립니다.
+`chiller_dashboard.html`을 내려받아 브라우저로 여세요. 파일 하나에 three.js, 데이터, 글꼴(Pretendard)이 모두 들어 있어 인터넷 없이 열립니다.
 
 ## 쓰는 법
 
@@ -37,6 +37,7 @@ dashboard/
 ├─ data.json            precompute.py 결과
 ├─ build.py             template + three.js + data.json → chiller_dashboard.html
 ├─ vendor/three.min.js  three.js r159 (MIT)
+├─ vendor/Pretendard-*.subset.woff2  Pretendard 1.3.9 SemiBold·Bold·ExtraBold, 한글 2,350자 서브셋 (SIL OFL 1.1, vendor/Pretendard-LICENSE.txt)
 └─ chiller_dashboard.html  완성본
 ```
 

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>칠러 이상 진단 · 추가요금 대시보드</title>
 <style>
+/*__FONTS__*/
 :root{
   --chainH:140px;
   --bg:#0E1210; --bg2:#141A16; --glass:rgba(24,31,27,.72); --line:#26302A; --line2:#34403A;
@@ -13,12 +14,13 @@
   --cw:#FF7A3D; --ew:#4FA6FF; --nh3:#A98BFF;
   --caution:#F2D04B; --warn:#FFB224; --danger:#FF4D5E;
   --ease-out:cubic-bezier(0.22,1,0.36,1); --ease-io:cubic-bezier(0.65,0,0.35,1);
-  --sans:"Pretendard","Pretendard Variable","Apple SD Gothic Neo","Malgun Gothic","Segoe UI",sans-serif;
+  --sans:"PretendardEmbed","Pretendard","Apple SD Gothic Neo","Malgun Gothic","Segoe UI",sans-serif;
   --serif:"Noto Serif KR","Nanum Myeongjo","Batang","AppleMyungjo",Georgia,serif;
-  --mono:"JetBrains Mono","D2Coding",Consolas,"Cascadia Mono",monospace;
+  --mono:"PretendardEmbed","Pretendard","Malgun Gothic",sans-serif; /* 숫자도 Pretendard (고정폭 숫자로) */
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+button,input,select{font-family:inherit}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0}
 #scene{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:grab;touch-action:none}
@@ -299,7 +301,7 @@ html[data-theme=light] .drawer tr.hl td{background:#E3F6EB}
 html[data-theme=light] .formula{background:#F4F7F3}
 html[data-theme=light] .toast{background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.12)}
 html[data-theme=light] .card,html[data-theme=light] .chain{box-shadow:0 2px 12px rgba(0,0,0,.05)}
-/* ---------- 양옆 칸 (글씨는 --z 배로, 화면에 다 들어가는 만큼 최대 1.5배) ---------- */
+/* ---------- 양옆 칸 (글씨는 --z 배로, 화면에 다 들어가는 만큼 최대 1.2배) ---------- */
 :root{--z:1;--zh:1;--sideTop:72px}
 .side{position:fixed;top:var(--sideTop);bottom:50px;z-index:5;transition:opacity .25s var(--ease-out)}
 .sideL{left:16px}
@@ -1137,8 +1139,8 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 addEventListener("resize", resize);
-// 양옆 칸 글씨를 최대 1.5배까지, 위아래·좌우가 화면에 다 들어가는 만큼 키운다
-const Z_MAX = 1.5;
+// 양옆 칸 글씨를 최대 1.2배까지, 위아래·좌우가 화면에 다 들어가는 만큼 키운다
+const Z_MAX = 1.2;
 function fitSides() {
   const root = document.documentElement.style, hd = document.querySelector("header");
   root.setProperty("--z", 1); root.setProperty("--zh", 1);

@@ -17,7 +17,17 @@ if first.startswith("console.warn(") and first.endswith("),"):
     three = "void 0,\n" + rest
 data = (HERE / "data.json").read_text(encoding="utf-8")
 
-html = template.replace("/*__THREE__*/", three).replace("/*__DATA__*/", data)
+# Pretendard (SIL OFL 1.1, vendor/Pretendard-LICENSE.txt). 한글 2,350자 서브셋을 굵기별로 넣는다.
+# 굵기를 한 단계씩 올려 붙인다: 보통(100~599) → SemiBold, 600대 → Bold, 700 이상 → ExtraBold
+import base64
+FONTS = [("SemiBold", "100 599"), ("Bold", "600 699"), ("ExtraBold", "700 900")]
+fonts = "\n".join(
+    "@font-face{font-family:\"PretendardEmbed\";font-weight:%s;font-display:block;"
+    "src:url(data:font/woff2;base64,%s) format(\"woff2\")}"
+    % (rng, base64.b64encode((HERE / "vendor" / f"Pretendard-{w}.subset.woff2").read_bytes()).decode())
+    for w, rng in FONTS
+)
+html = template.replace("/*__FONTS__*/", fonts).replace("/*__THREE__*/", three).replace("/*__DATA__*/", data)
 assert "/*__" not in html, "자리표시자가 남았습니다"
 out = HERE / "chiller_dashboard.html"
 out.write_text(html, encoding="utf-8")
