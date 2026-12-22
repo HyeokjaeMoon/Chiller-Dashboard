@@ -377,7 +377,12 @@ body.replay #faults,body.replay .blockt:has(#faultTitle){display:none}
 .rpcmp dd{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rpcmp dd .ok{color:var(--g400);margin-left:6px}
 .rpcmp dd .ng{color:var(--danger);margin-left:6px}
+.rpcmp dd .ng.sl{color:var(--warn)}
 .rpcmp dd.wrong{color:var(--danger)}
+.rpcmp dd.wrong.sl{color:var(--warn)}
+.tltip .bad.sl{color:var(--warn)}
+.tllg i.mk{width:0;height:0;border-radius:0;background:none!important;border-left:5px solid transparent;border-right:5px solid transparent;border-top:8px solid var(--danger);vertical-align:0}
+.tllg i.mk.sl{border-top-color:var(--warn)}
 .rpctl{display:flex;align-items:center;gap:8px}
 .rpplay{width:34px;height:34px;border-radius:50%;background:var(--g500);display:grid;place-items:center;flex:none}
 .rpplay::before{content:"";width:0;height:0;border-left:11px solid #06120B;border-top:7px solid transparent;border-bottom:7px solid transparent;margin-left:3px}
@@ -519,7 +524,7 @@ header,footer,#tags,#heat{transition:opacity .25s var(--ease-out)}
 </section></div>
 
 <section class="tl" id="tl" aria-label="리플레이 타임라인">
-  <div class="tlh"><b>타임라인</b><span class="tllg"><span><i style="background:var(--g500)"></i>정상</span><span><i style="background:var(--caution)"></i>초기</span><span><i style="background:var(--warn)"></i>진행</span><span><i style="background:var(--danger)"></i>심각</span><span>▼ 모델이 틀린 시점</span><span><i class="ln"></i>누적 추가 요금 중간값 · 띠 = 최소~최대</span></span></div>
+  <div class="tlh"><b>타임라인</b><span class="tllg"><span><i style="background:var(--g500)"></i>정상</span><span><i style="background:var(--caution)"></i>초기</span><span><i style="background:var(--warn)"></i>진행</span><span><i style="background:var(--danger)"></i>심각</span><span><i class="mk"></i>고장 종류 틀림</span><span><i class="mk sl"></i>단계(SL) 틀림</span><span><i class="ln"></i>누적 추가 요금 중간값 · 띠 = 최소~최대</span></span></div>
   <div class="tlc" id="tlChart" tabindex="0" role="slider" aria-label="시간 이동"><canvas></canvas><div class="tlcur"></div><div class="tltip" id="tlTip"></div></div>
 </section>
 
@@ -2312,6 +2317,8 @@ const PAD = 12; // 고장 앞에 붙이는 정상 행 수 (10분 × 12 = 2시간
 const FAULT_COL = { NORMAL: null, CONDENSER_FLOW: "#FF7A3D", NON_CONDENSABLES: "#A98BFF", REFRIGERANT_LEAK: "#FF4D5E", EVAPORATOR_FLOW: "#4FA6FF" };
 const parseT = (t) => { const m = t.match(/(\d+)-(\d+)-(\d+)[ T](\d+):(\d+)/); return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]); };
 const WK = ["일", "월", "화", "수", "목", "금", "토"];
+// 틀린 종류: "type" = 고장 종류를 틀림 (빨강), "sl" = 종류는 맞고 단계만 틀림 (주황), "" = 맞음
+const missKind = (r) => (r.ok ? "" : r.pred[0] !== r.truth[0] ? "type" : "sl");
 function rpLabel(label, sl) { return label === "NORMAL" ? "정상" : `${D.fault_ko[label] || label} SL${sl}`; }
 // 행마다 추가 요금(모델 판정 기준)을 미리 쌓아 둔다: 행 간격(보통 10분) × 그 시각 단가
 // 데이터를 고장별 시나리오로 나눈다: 앞 정상 PAD 행 + 정답 고장이 이어지는 구간 (고장으로 끝남)
@@ -2374,7 +2381,7 @@ function rpDrawStrip() {
     g.fillStyle = sevCol(p[0], p[1]); g.globalAlpha = p[0] === "NORMAL" ? 0.5 : 1;
     g.fillRect(x(i) - bw / 2 + 0.5, lane[k], Math.max(1, bw - 1), lh); g.globalAlpha = 1;
   }));
-  rows.forEach((r, i) => { if (r.ok) return; g.fillStyle = ink; g.beginPath(); g.moveTo(x(i) - 5, lane[1] + lh + 3); g.lineTo(x(i) + 5, lane[1] + lh + 3); g.lineTo(x(i), lane[1] + lh + 11); g.fill(); g.strokeStyle = ink; g.lineWidth = 1.5; g.strokeRect(x(i) - bw / 2 + 1, lane[1] + 1, Math.max(1, bw - 2), lh - 2); });
+  rows.forEach((r, i) => { const k = missKind(r); if (!k) return; const c = css(k === "type" ? "--danger" : "--warn"); g.fillStyle = c; g.beginPath(); g.moveTo(x(i) - 5, lane[1] + lh + 3); g.lineTo(x(i) + 5, lane[1] + lh + 3); g.lineTo(x(i), lane[1] + lh + 11); g.fill(); g.strokeStyle = c; g.lineWidth = 2; g.strokeRect(x(i) - bw / 2 + 1, lane[1] + 1, Math.max(1, bw - 2), lh - 2); });
   const cum = RP.cum, mx = niceMax(Math.max(1, cum[n - 1][1]) * 1.05), y = (v) => py1 - (v / mx) * ph;
   g.lineWidth = 1; g.textAlign = "right";
   for (let t = 0; t <= 3; t++) { const v = (mx / 3) * t, yy = y(v); g.strokeStyle = line; g.globalAlpha = 0.5; g.beginPath(); g.moveTo(PL, yy); g.lineTo(W - PR, yy); g.stroke(); g.globalAlpha = 1; g.fillStyle = ink3; g.fillText(v >= 1000 ? `₩${(v / 1000).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}천` : `₩${Math.round(v)}`, PL - 8, yy); }
@@ -2399,12 +2406,13 @@ function rpRender() {
   $("#rpTime").textContent = `${t.getMonth() + 1}월 ${t.getDate()}일 (${WK[t.getDay()]}) ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
   $("#rpSyn").classList.toggle("off", !r.syn);
   $("#rpTruth").textContent = rpLabel(...r.truth);
-  const pd = $("#rpPred"); pd.className = r.ok ? "" : "wrong";
-  pd.innerHTML = `${rpLabel(r.pred[0], r.pred[1])} <span class="${r.ok ? "ok" : "ng"}">${r.ok ? "✓ 맞음" : "✗ 틀림"}</span>`;
+  const mk = missKind(r), mkTxt = mk === "type" ? "✗ 종류 틀림" : mk === "sl" ? "✗ 단계 틀림" : "✓ 맞음";
+  const pd = $("#rpPred"); pd.className = mk ? "wrong " + mk : "";
+  pd.innerHTML = `${rpLabel(r.pred[0], r.pred[1])} <span class="${mk ? "ng " + mk : "ok"}">${mkTxt}</span>`;
   $("#rpPos").textContent = `${RP.i + 1} / ${n}`;
   $("#rpPlay").classList.toggle("on", RP.playing); $("#rpPlay").setAttribute("aria-label", RP.playing ? "일시정지" : "재생");
   const [lo, hi] = RP.cum[RP.i];
-  $("#tlTip").innerHTML = `<b>${$("#rpTime").textContent}</b>정답 ${rpLabel(...r.truth)}<br>모델 ${rpLabel(r.pred[0], r.pred[1])} ${r.ok ? "· 맞음" : '<span class="bad">· 틀림</span>'}<br>누적 ₩${won(Math.round((lo + hi) / 2))}`;
+  $("#tlTip").innerHTML = `<b>${$("#rpTime").textContent}</b>정답 ${rpLabel(...r.truth)}<br>모델 ${rpLabel(r.pred[0], r.pred[1])} ${!mk ? "· 맞음" : `<span class="bad ${mk}">· ${mk === "type" ? "종류" : "단계"} 틀림</span>`}<br>누적 ₩${won(Math.round((lo + hi) / 2))}`;
   $("#tlChart").setAttribute("aria-valuenow", RP.i); $("#tlChart").setAttribute("aria-valuemax", n - 1);
   rpCursor();
   $("#rpCum").textContent = lo < 1 && hi < 1 ? "₩0" : `₩${won(Math.round(lo))} ~ ₩${won(Math.round(hi))}`;
