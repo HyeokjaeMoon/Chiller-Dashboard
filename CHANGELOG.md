@@ -8,6 +8,12 @@
 ### Chiller-Dashboard를 hyAI_1st_project main과 다시 맞춤 (PR #37 병합 후)
 - PR #37(틀린 문제 색 구분: 고장을 잘못 짚음 빨강, 정도(단계)만 다름 주황)이 main에 병합되어(`373dea1`), 이 저장소도 그 내용으로 맞춤.
 
+### Chiller-Dashboard를 hyAI_1st_project main과 맞춤
+- 이 저장소 내용을 `hyAI_1st_project` main(`8e3fc02`, #35 병합)의 `dashboard/` 폴더와 똑같이 맞춤. 리플레이가 '모델 시험 800개' 화면(800문제 점 + 시간 순서 타임라인)이 됨.
+- 새로 들어온 파일: `precompute_test.py`, `test_replay.json`, `timeline-standalone.html`.
+- 그 전에 이 저장소에만 있던 `04e015a`(예전 화면에 넣은 틀림 색 구분)는 이번에 사라짐. 같은 색 구분은 지금 화면 기준으로 hyAI_1st_project [PR #37](https://github.com/changeuiofficial-debug/hyAI_1st_project/pull/37)에 올라가 있음.
+- 맞추기 전 상태는 `before-sync-main` 태그로 남김.
+
 ### 틀린 문제를 두 색으로 나눔
 - 쉬운 화면 '시험 문제 800개' 점: **고장을 잘못 짚음(종류 틀림) = 빨강**, **정도(단계)만 다름 = 주황**. 범례도 둘로 나눔. 800개를 다 풀면 빨강 5개 · 주황 9개.
 - '시간 순서대로' 타임라인의 ▼ 표시도 같은 색으로 나누고, 커서 옆 말풍선에 "고장을 잘못 짚음 / 정도(단계)만 다름"으로 적음.
